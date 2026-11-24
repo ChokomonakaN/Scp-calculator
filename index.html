@@ -481,7 +481,7 @@ function openRankModal(pokeId, leagueName, cap, maxIdx) {
       <tr class="${isCur ? 'current-iv' : ''}" onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
         <td>${currentRank}</td>
         <td>${item.a}/${item.d}/${item.s} <small>(${item.pl})</small></td>
-        <td><b>${Math.round(item.scp)}</b></td>
+        <td><b>${Math.floor(item.scp)}</b></td>
         <td>${item.cp}</td>
         <td>${item.atk.toFixed(1)}</td>
         <td>${item.def.toFixed(1)}</td>
@@ -522,7 +522,7 @@ function formatEntry(poke, selectedPoke, target, rank, showPreCp, leagueLabel, c
   return `
     ${rankHtml}
     <div class="sub-info">CP${target.cp}(Lv${target.pl})</div>
-    <div class="sub-info">SCP${Math.round(target.scp)}</div>
+    <div class="sub-info">SCP${Math.floor(target.scp)}</div>
     <div class="atk-info">実数値${target.atk.toFixed(1)}</div>
     ${preCpHtml}
   `;
