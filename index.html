@@ -64,13 +64,15 @@
   .rank-red { color: #ff2d55; }
   .rank-orange { color: #d97706; }
   .sub-info { font-size: 11px; color: #666; }
-  .atk-info { font-size: 11px; color: #c62828; font-weight: bold; }
+  .atk-info { font-size: 11px; color: #c62828; font-weight: bold; text-decoration: underline; cursor: pointer; display: inline-block; }
   .lv51-box { margin-top: 6px; padding-top: 5px; border-top: 1px dashed #ddd; }
 
-  /* 1〜100位ランキングモーダル */
+  /* ランキングポップアップ */
   .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; padding: 12px; }
   .modal-box { background: #fff; width: 100%; max-width: 440px; max-height: 85vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
-  .modal-head { background: #546e7a; color: #fff; padding: 10px 12px; font-weight: bold; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-head { background: #546e7a; color: #fff; padding: 10px 12px; font-weight: bold; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .modal-head-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .modal-jump { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.45); color: #fff; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; cursor: pointer; }
   .modal-close { background: rgba(255,255,255,0.25); border: none; color: #fff; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; font-weight: bold; cursor: pointer; }
   .modal-sub { background: #f5f5f5; padding: 6px 10px; font-size: 11px; color: #555; text-align: center; border-bottom: 1px solid #ddd; }
   .modal-scroll { overflow-y: auto; flex: 1; }
@@ -121,15 +123,18 @@
 </div>
 <div id="resultsContainer"></div>
 
-<!-- 100位ランキングポップアップ -->
+<!-- ランキングポップアップ -->
 <div id="rankModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <div class="modal-head">
       <span id="modalTitle">ランキング</span>
-      <button type="button" class="modal-close" onclick="closeModal()">×</button>
+      <div class="modal-head-btns">
+        <button type="button" id="modalJumpBtn" class="modal-jump" onclick="jumpToCurrentIv()">自分へ</button>
+        <button type="button" class="modal-close" onclick="closeModal()">×</button>
+      </div>
     </div>
     <div class="modal-sub">行をタップするとその個体値をセットします</div>
-    <div class="modal-scroll">
+    <div id="modalScroll" class="modal-scroll">
       <table class="rank-table">
         <thead>
           <tr>
@@ -839,28 +844,31 @@ function getRank(poke, target, cap, maxIdx) {
   return higher + 1;
 }
 
-// 1〜100位ランキングポップアップ表示
-function openRankModal(pokeId, leagueName, cap, maxIdx) {
+// ランキングポップアップ表示（showAll=false: 1〜100位、showAll=true: 全4096位＋自分の順位へジャンプ）
+function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
   const poke = ALL_POKEMON.find(p => p.id === pokeId);
   if (!poke) return;
 
   const sorted = getAllEntriesSorted(poke.atk, poke.def, poke.sta, cap, maxIdx, minIvFloor);
   const plLabel = maxIdx === 100 ? "最大PL51" : "最大PL50";
   const floorLabel = minIvFloor > 0 ? ` / 最低IV${minIvFloor}` : "";
-  document.getElementById("modalTitle").textContent = `${poke.name} (${leagueName}・${plLabel}${floorLabel})`;
+  const rangeLabel = showAll ? "全順位" : "100位";
+  document.getElementById("modalTitle").textContent = `${poke.name} (${leagueName}・${plLabel}${floorLabel}・${rangeLabel})`;
 
   const tbody = document.getElementById("modalBody");
   let rowsHtml = "";
   let currentRank = 1;
+  let hasCurrent = false;
 
   for (let i = 0; i < sorted.length; i++) {
     if (i > 0 && sorted[i].scp < sorted[i - 1].scp - 1e-9) {
       currentRank = i + 1;
     }
-    if (currentRank > 100) break;
+    if (!showAll && currentRank > 100) break;
 
     const item = sorted[i];
     const isCur = (item.a === ivs.atk && item.d === ivs.def && item.s === ivs.sta);
+    if (isCur) hasCurrent = true;
     rowsHtml += `
       <tr class="${isCur ? 'current-iv' : ''}" onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
         <td>${currentRank}</td>
@@ -875,7 +883,23 @@ function openRankModal(pokeId, leagueName, cap, maxIdx) {
   }
 
   tbody.innerHTML = rowsHtml;
+  document.getElementById("modalJumpBtn").style.display = hasCurrent ? "inline-block" : "none";
   document.getElementById("rankModal").style.display = "flex";
+
+  const scrollBox = document.getElementById("modalScroll");
+  if (showAll && hasCurrent) {
+    jumpToCurrentIv();
+  } else {
+    scrollBox.scrollTop = 0;
+  }
+}
+
+function jumpToCurrentIv() {
+  const scrollBox = document.getElementById("modalScroll");
+  const curRow = document.querySelector("#modalBody tr.current-iv");
+  if (scrollBox && curRow) {
+    scrollBox.scrollTop = Math.max(0, curRow.offsetTop - scrollBox.clientHeight / 2);
+  }
 }
 
 function applyModalIv(a, d, s) {
@@ -896,7 +920,8 @@ function formatEntry(poke, selectedPoke, target, rank, showPreCp, leagueLabel, c
   if (rank <= 9) rankCls += " rank-red";
   else if (rank <= 100) rankCls += " rank-orange";
   const rankLabel = rank === 1 ? `👑1位` : `${rank}位`;
-  const rankHtml = `<div class="${rankCls}" onclick="openRankModal('${poke.id}', '${leagueLabel}', ${cap}, ${maxIdx})">${rankLabel}</div>`;
+  const rankHtml = `<div class="${rankCls}" onclick="openRankModal('${poke.id}', '${leagueLabel}', ${cap}, ${maxIdx}, false)">${rankLabel}</div>`;
+  const atkHtml = `<div class="atk-info" onclick="openRankModal('${poke.id}', '${leagueLabel}', ${cap}, ${maxIdx}, true)">実数値${target.atk.toFixed(1)}</div>`;
 
   let preCpHtml = "";
   if (showPreCp && selectedPoke && poke.stage > selectedPoke.stage && target.pl <= 50) {
@@ -907,7 +932,7 @@ function formatEntry(poke, selectedPoke, target, rank, showPreCp, leagueLabel, c
     ${rankHtml}
     <div class="sub-info">CP${target.cp}(Lv${target.pl})</div>
     <div class="sub-info">SCP${Math.floor(target.scp)}</div>
-    <div class="atk-info">実数値${target.atk.toFixed(1)}</div>
+    ${atkHtml}
     ${preCpHtml}
   `;
 }
