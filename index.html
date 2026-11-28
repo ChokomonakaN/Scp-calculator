@@ -14,7 +14,7 @@
   .history-bar::-webkit-scrollbar { display: none; }
   .hist-item { width: 26px; height: 26px; flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; align-items: center; justify-items: center; font-size: 10px; font-weight: bold; line-height: 1; color: #555; background: #f4f4f4; border-radius: 4px; cursor: pointer; letter-spacing: -1px; }
   .hist-item.active { color: #ff2d55; background: #fdecea; box-shadow: inset 0 0 0 1px #e07a72; }
-  .hist-item .hist-tag { color: #1565c0; }
+  .hist-item .hist-tag { background: #1976d2; color: #fff; border-radius: 2px; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 9px; letter-spacing: 0; }
 
   /* 上部バー（検索＋クリア＋最低個体値ボタン） */
   .top-bar { display: flex; gap: 5px; margin-bottom: 10px; align-items: stretch; }
@@ -602,6 +602,11 @@ async function loadPokemonData() {
     try {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 500) {
+        parsed.forEach(p => {
+          if (p.dex === 681 && p.name === "ギルガルド") {
+            p.name = p.atk > p.def ? "ギルガルド(ブレード)" : "ギルガルド(シールド)";
+          }
+        });
         ALL_POKEMON = parsed;
         selectDefault(false, true);
         return;
@@ -679,11 +684,16 @@ async function loadPokemonData() {
       const pureName = cleanBaseJpName(p.names.Japanese);
       let baseDisplayName = pureName;
 
-      // メテノの通常データに姿名を設定
+      // メテノ・ギルガルドの通常データに姿名を設定
       if (dex === 774) {
         baseDisplayName = (p.stats.attack > p.stats.defense)
           ? `${pureName}(コアのすがた)`
           : `${pureName}(りゅうせいのすがた)`;
+      }
+      if (dex === 681) {
+        baseDisplayName = (p.stats.attack > p.stats.defense)
+          ? `${pureName}(ブレード)`
+          : `${pureName}(シールド)`;
       }
 
       list.push({
