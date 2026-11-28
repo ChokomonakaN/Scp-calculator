@@ -84,7 +84,7 @@
 
 <div class="top-bar">
   <div class="poke-picker">
-    <input type="text" id="pokeInput" class="poke-input" placeholder="データ読込中..." autocomplete="off">
+    <input type="text" id="pokeInput" class="poke-input" placeholder="ポケモンを選択" autocomplete="off">
     <div id="pokeList" class="poke-list"></div>
   </div>
   <button type="button" id="btnClearSearch" class="clear-btn" onclick="clearSearch(event)" aria-label="検索文字削除">×</button>
@@ -421,7 +421,7 @@ function renderDropdown(query) {
   });
 }
 
-// 複数の安定URLから図鑑JSONを取得
+// 図鑑JSON取得（複数URLフォールバック）
 async function fetchPokedexJson() {
   const urls = [
     "https://pokemon-go-api.github.io/pokemon-go-api/api/pokedex.json",
@@ -430,7 +430,7 @@ async function fetchPokedexJson() {
   ];
   for (const url of urls) {
     try {
-      const res = await fetch(url, { cache: "no-store" });
+      const res = await fetch(url);
       if (!res.ok) continue;
       const data = await res.json();
       if (Array.isArray(data) && data.length > 500) return data;
@@ -441,82 +441,101 @@ async function fetchPokedexJson() {
 
 // 図鑑データ読み込み
 async function loadPokemonData() {
-  const saved = localStorage.getItem("pogo_min_v6");
+  const saved = localStorage.getItem("pogo_min_v7");
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 500) {
         ALL_POKEMON = parsed;
-        pokeInput.placeholder = "ポケモンを選択";
         selectDefault();
         return;
       }
     } catch (e) {}
   }
 
-  // 未取得の間はフォールバックを表示しつつ裏で全件取得
   ALL_POKEMON = FALLBACK_DATA;
   selectDefault();
 
   const raw = await fetchPokedexJson();
-  if (!raw) {
-    pokeInput.placeholder = "オフライン(通信で全件取得)";
-    return;
-  }
+  if (!raw) return;
 
   try {
     const parent = {}, childrenMap = {};
     const find = x => (!parent[x] ? (parent[x] = x) : parent[x] === x ? x : (parent[x] = find(parent[x])));
     const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+    const cleanId = s => String(s || "").replace(/['"]/g, "");
+    const addEdge = (from, to) => {
+      if (!from || !to || from === to) return;
+      union(from, to);
+      if (!childrenMap[from]) childrenMap[from] = [];
+      if (!childrenMap[from].includes(to)) childrenMap[from].push(to);
+    };
 
     raw.forEach(p => {
       if (!p || !p.id) return;
-      find(p.id);
-      if (Array.isArray(p.evolutions)) p.evolutions.forEach(ev => {
-        if (ev && ev.id) {
-          union(p.id, ev.id);
-          (childrenMap[p.id] = childrenMap[p.id] || []).push(ev.id);
-        }
-      });
+      const pid = cleanId(p.id);
+      find(pid);
+      if (Array.isArray(p.evolutions)) {
+        p.evolutions.forEach(ev => { if (ev && ev.id) addEdge(pid, cleanId(ev.id)); });
+      }
       if (p.regionForms && typeof p.regionForms === "object") {
         Object.entries(p.regionForms).forEach(([rfKey, rf]) => {
           if (!rf) return;
-          const rfUid = rf.formId || (rfKey !== p.id ? rfKey : rf.id);
+          const rfUid = cleanId(rf.formId || (rfKey !== p.id ? rfKey : rf.id));
           if (!rfUid) return;
           find(rfUid);
-          union(p.id, rfUid);
-          if (Array.isArray(rf.evolutions)) rf.evolutions.forEach(ev => {
-            if (ev && ev.id) {
-              union(rfUid, ev.id);
-              (childrenMap[rfUid] = childrenMap[rfUid] || []).push(ev.id);
-            }
-          });
+          union(pid, rfUid);
+          if (Array.isArray(rf.evolutions)) {
+            rf.evolutions.forEach(ev => {
+              if (!ev) return;
+              const evId = cleanId(ev.id);
+              const evUid = cleanId(ev.formId || ev.id);
+              if (evId) union(rfUid, evId);
+              if (evUid && evUid !== pid) addEdge(rfUid, evUid);
+            });
+          }
         });
       }
     });
 
+    // 循環参照ガード付きで進化段階を計算
     const stageMap = {};
     const hasParent = {};
-    Object.values(childrenMap).forEach(arr => arr.forEach(c => hasParent[c] = true));
-    const setStage = (id, st) => {
+    Object.values(childrenMap).forEach(arr => arr.forEach(c => { hasParent[c] = true; }));
+    const setStage = (id, st, visited) => {
+      if (st > 5 || visited.has(id)) return;
       if ((stageMap[id] || 0) <= st) stageMap[id] = st;
-      (childrenMap[id] || []).forEach(cid => setStage(cid, st + 1));
+      visited.add(id);
+      (childrenMap[id] || []).forEach(cid => setStage(cid, st + 1, visited));
+      visited.delete(id);
     };
-    Object.keys(parent).forEach(id => { if (!hasParent[id]) setStage(id, 0); });
+    Object.keys(parent).forEach(id => {
+      if (!hasParent[id]) setStage(id, 0, new Set());
+    });
 
     const list = [];
     raw.forEach(p => {
       if (!p || !p.stats || !p.names || !p.names.Japanese) return;
-      const chain = find(p.id);
-      const st = stageMap[p.id] || 0;
-      list.push({ id: p.id, dex: p.dexNr || 9999, name: p.names.Japanese, atk: p.stats.attack, def: p.stats.defense, sta: p.stats.stamina, chain, stage: st });
+      const pid = cleanId(p.id);
+      const chain = find(pid);
+      const st = stageMap[pid] || 0;
+      list.push({
+        id: pid,
+        dex: p.dexNr || 9999,
+        name: p.names.Japanese,
+        atk: p.stats.attack,
+        def: p.stats.defense,
+        sta: p.stats.stamina,
+        chain,
+        stage: st
+      });
 
       if (p.regionForms && typeof p.regionForms === "object") {
         Object.entries(p.regionForms).forEach(([rfKey, rf], idx) => {
           if (rf && rf.stats && rf.names && rf.names.Japanese) {
-            const rfUid = rf.formId || (rfKey && rfKey !== p.id ? rfKey : `${p.id}_FORM_${idx}`);
-            const rfSt = stageMap[rfUid] !== undefined ? stageMap[rfUid] : (rf.id && stageMap[rf.id] !== undefined ? stageMap[rf.id] : st);
-            const rfName = formatFormName(p.id, rfKey, rf.formId, rf.names.English, rf.names.Japanese);
+            const rfUid = cleanId(rf.formId || (rfKey && rfKey !== p.id ? rfKey : `${pid}_FORM_${idx}`));
+            const rfSt = Math.max(st, stageMap[rfUid] || 0, (rf.id && stageMap[cleanId(rf.id)]) || 0);
+            const rfName = formatFormName(pid, rfKey, rf.formId, rf.names.English, rf.names.Japanese);
             if (list.some(x => x.id === rfUid || (x.name === rfName && x.atk === rf.stats.attack && x.def === rf.stats.defense && x.sta === rf.stats.stamina))) return;
             list.push({
               id: rfUid,
@@ -532,12 +551,20 @@ async function loadPokemonData() {
         });
       }
       if (p.megaEvolutions && typeof p.megaEvolutions === "object") {
-        const megas = Object.entries(p.megaEvolutions);
-        megas.forEach(([mgKey, mg], idx) => {
+        Object.entries(p.megaEvolutions).forEach(([mgKey, mg], idx) => {
           if (mg && mg.stats && mg.names && mg.names.Japanese) {
-            const mgUid = mg.formId || (mgKey && mgKey !== p.id ? mgKey : `${p.id}_MEGA_${idx}`);
+            const mgUid = cleanId(mg.formId || (mgKey && mgKey !== p.id ? mgKey : `${pid}_MEGA_${idx}`));
             if (list.some(x => x.id === mgUid)) return;
-            list.push({ id: mgUid, dex: p.dexNr || 9999, name: mg.names.Japanese, atk: mg.stats.attack, def: mg.stats.defense, sta: mg.stats.stamina, chain, stage: 3 + idx * 0.1 });
+            list.push({
+              id: mgUid,
+              dex: p.dexNr || 9999,
+              name: mg.names.Japanese,
+              atk: mg.stats.attack,
+              def: mg.stats.defense,
+              sta: mg.stats.stamina,
+              chain,
+              stage: 3 + idx * 0.1
+            });
           }
         });
       }
@@ -549,23 +576,23 @@ async function loadPokemonData() {
 
     if (list.length > 500) {
       ALL_POKEMON = list;
-      pokeInput.placeholder = "ポケモンを選択";
       try {
         localStorage.removeItem("pogo_min_v4");
         localStorage.removeItem("pogo_min_v5");
-        localStorage.setItem("pogo_min_v6", JSON.stringify(ALL_POKEMON));
+        localStorage.removeItem("pogo_min_v6");
+        localStorage.setItem("pogo_min_v7", JSON.stringify(ALL_POKEMON));
       } catch (e) {}
-      selectDefault();
+      selectDefault(document.activeElement === pokeInput);
       if (pokeList.style.display === "block") renderDropdown(pokeInput.value);
     }
   } catch (e) {}
 }
 
-function selectDefault() {
+function selectDefault(keepInput) {
   const cur = ALL_POKEMON.find(p => p.id === selectedPokeId) || ALL_POKEMON.find(p => p.name === "ヒトカゲ") || ALL_POKEMON[0];
   if (cur) {
     selectedPokeId = cur.id;
-    pokeInput.value = cur.name;
+    if (!keepInput) pokeInput.value = cur.name;
     if (historyIds.length === 0) addHistory(cur.id);
     else renderHistory();
     calculate();
