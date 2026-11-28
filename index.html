@@ -14,6 +14,7 @@
   .history-bar::-webkit-scrollbar { display: none; }
   .hist-item { width: 26px; height: 26px; flex-shrink: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; align-items: center; justify-items: center; font-size: 10px; font-weight: bold; line-height: 1; color: #555; background: #f4f4f4; border-radius: 4px; cursor: pointer; letter-spacing: -1px; }
   .hist-item.active { color: #ff2d55; background: #fdecea; box-shadow: inset 0 0 0 1px #e07a72; }
+  .hist-item .hist-tag { color: #1565c0; }
 
   /* 上部バー（検索＋クリア＋最低個体値ボタン） */
   .top-bar { display: flex; gap: 5px; margin-bottom: 10px; align-items: stretch; }
@@ -39,6 +40,7 @@
   .iv-group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; border-radius: 6px; overflow: hidden; }
   .iv-cell { height: 40px; display: flex; align-items: center; justify-content: center; background: #d8c8c7; color: #fff; font-weight: bold; font-size: 14px; cursor: pointer; }
   .iv-cell.active { background: #e07a72; }
+  .iv-cell.disabled { opacity: 0.45; cursor: default; }
 
   /* みんポケ風テーブル */
   .league-header { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; font-weight: bold; font-size: 13px; text-align: center; }
@@ -98,15 +100,15 @@
 
 <div class="iv-section">
   <div class="iv-row">
-    <div class="iv-header"><span id="lblAtk">攻撃 : 15</span><button class="zero-btn" onclick="setIv('atk',0)">0にする</button></div>
+    <div class="iv-header"><span id="lblAtk">攻撃 : 15</span><button type="button" id="zeroAtk" class="zero-btn" onclick="setIv('atk',minIvFloor)">0にする</button></div>
     <div class="iv-bar" id="barAtk"></div>
   </div>
   <div class="iv-row">
-    <div class="iv-header"><span id="lblDef">防御 : 15</span><button class="zero-btn" onclick="setIv('def',0)">0にする</button></div>
+    <div class="iv-header"><span id="lblDef">防御 : 15</span><button type="button" id="zeroDef" class="zero-btn" onclick="setIv('def',minIvFloor)">0にする</button></div>
     <div class="iv-bar" id="barDef"></div>
   </div>
   <div class="iv-row">
-    <div class="iv-header"><span id="lblSta">HP : 15</span><button class="zero-btn" onclick="setIv('sta',0)">0にする</button></div>
+    <div class="iv-header"><span id="lblSta">HP : 15</span><button type="button" id="zeroSta" class="zero-btn" onclick="setIv('sta',minIvFloor)">0にする</button></div>
     <div class="iv-bar" id="barSta"></div>
   </div>
 </div>
@@ -212,8 +214,12 @@ try {
 
 let selectedPokeId = historyIds[0] || "CHARMANDER";
 
-function toKatakana(s) {
-  return s.replace(/[\u3041-\u3096]/g, m => String.fromCharCode(m.charCodeAt(0) + 0x60));
+// 検索用の正規化（ひらがな→カタカナ、全角英数→半角、小文字統一）
+function toSearchKey(s) {
+  return String(s || "")
+    .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[\u3041-\u3096]/g, m => String.fromCharCode(m.charCodeAt(0) + 0x60))
+    .toLowerCase();
 }
 
 // 先頭の地方名や末尾のカッコを除いた純粋なポケモン名を取得
@@ -394,6 +400,20 @@ function getFormMeta(dex, baseId, rfKey, formId, engName, rfStats) {
   return { tag: fallbackTag, keepSameStats: false };
 }
 
+// 履歴バー用の4文字生成（カッコ付きフォルムは4文字目にタグ頭文字を表示）
+function getHistoryChars(name) {
+  const m = String(name || "").match(/^(.+?)\((.+)\)$/);
+  if (m) {
+    const baseChars = Array.from(m[1]).slice(0, 3);
+    const tagChar = Array.from(m[2])[0] || "";
+    while (baseChars.length < 3) baseChars.push(" ");
+    return { chars: [...baseChars, tagChar], hasTag: true };
+  }
+  const chars = Array.from(String(name || "")).slice(0, 4);
+  while (chars.length < 4) chars.push(" ");
+  return { chars, hasTag: false };
+}
+
 // 履歴管理（最大20体）
 function addHistory(id) {
   historyIds = [id, ...historyIds.filter(x => x !== id)].slice(0, 20);
@@ -408,11 +428,10 @@ function renderHistory() {
   historyIds.forEach(id => {
     const p = ALL_POKEMON.find(x => x.id === id);
     if (!p) return;
-    const chars = Array.from(p.name).slice(0, 4);
-    while (chars.length < 4) chars.push(" ");
+    const { chars, hasTag } = getHistoryChars(p.name);
     const div = document.createElement("div");
     div.className = "hist-item" + (id === selectedPokeId ? " active" : "");
-    div.innerHTML = `<span>${chars[0]}</span><span>${chars[1]}</span><span>${chars[2]}</span><span>${chars[3]}</span>`;
+    div.innerHTML = `<span>${chars[0]}</span><span>${chars[1]}</span><span>${chars[2]}</span><span class="${hasTag ? 'hist-tag' : ''}">${chars[3]}</span>`;
     div.onclick = () => {
       selectedPokeId = p.id;
       pokeInput.value = p.name;
@@ -431,8 +450,8 @@ function toggleMinIv(floor) {
     if (ivs.atk < minIvFloor) ivs.atk = minIvFloor;
     if (ivs.def < minIvFloor) ivs.def = minIvFloor;
     if (ivs.sta < minIvFloor) ivs.sta = minIvFloor;
-    updateIvBarsUI();
   }
+  updateIvBarsUI();
   calculate();
 }
 
@@ -451,7 +470,10 @@ function initIvBars() {
         cell.className = "iv-cell";
         cell.id = `iv_${key}_${val}`;
         cell.textContent = val;
-        cell.onclick = () => setIv(key, ivs[key] === val ? 0 : val);
+        cell.onclick = () => {
+          if (val < minIvFloor) return;
+          setIv(key, ivs[key] === val ? minIvFloor : val);
+        };
         grp.appendChild(cell);
       }
       bar.appendChild(grp);
@@ -461,18 +483,29 @@ function initIvBars() {
 }
 
 function setIv(key, val) {
-  ivs[key] = val;
+  ivs[key] = Math.max(minIvFloor, val);
   updateIvBarsUI();
   calculate();
 }
 
 function updateIvBarsUI() {
-  const labels = { atk: ["lblAtk", "攻撃"], def: ["lblDef", "防御"], sta: ["lblSta", "HP"] };
+  const labels = {
+    atk: ["lblAtk", "攻撃", "zeroAtk"],
+    def: ["lblDef", "防御", "zeroDef"],
+    sta: ["lblSta", "HP", "zeroSta"]
+  };
   Object.keys(labels).forEach(k => {
     document.getElementById(labels[k][0]).textContent = `${labels[k][1]} : ${ivs[k]}`;
+    const zBtn = document.getElementById(labels[k][2]);
+    if (zBtn) zBtn.textContent = `${minIvFloor}にする`;
     for (let v = 1; v <= 15; v++) {
       const el = document.getElementById(`iv_${k}_${v}`);
-      if (el) el.className = "iv-cell" + (v <= ivs[k] ? " active" : "");
+      if (el) {
+        let cls = "iv-cell";
+        if (v <= ivs[k]) cls += " active";
+        if (v < minIvFloor) cls += " disabled";
+        el.className = cls;
+      }
     }
   });
 }
@@ -507,6 +540,16 @@ pokeInput.addEventListener("input", () => {
   pokeList.style.display = "block";
 });
 
+pokeInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    const first = pokeList.querySelector(".poke-item");
+    if (first) {
+      first.click();
+      pokeInput.blur();
+    }
+  }
+});
+
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".poke-picker") && !e.target.closest("#btnClearSearch")) {
     pokeList.style.display = "none";
@@ -516,8 +559,8 @@ document.addEventListener("click", (e) => {
 });
 
 function renderDropdown(query) {
-  const q = toKatakana(query.trim());
-  const matches = ALL_POKEMON.filter(p => !q || toKatakana(p.name).includes(q)).slice(0, 80);
+  const q = toSearchKey(query.trim());
+  const matches = ALL_POKEMON.filter(p => !q || toSearchKey(p.name).includes(q)).slice(0, 80);
   pokeList.innerHTML = "";
   matches.forEach(p => {
     const div = document.createElement("div");
@@ -765,6 +808,7 @@ function getBestForCap(bA, bD, bS, iA, iD, iS, cap, maxIdx) {
 function getAllEntriesSorted(bA, bD, bS, cap, maxIdx, minIv) {
   const key = `${bA}_${bD}_${bS}_${cap}_${maxIdx}_${minIv}`;
   if (rankCache[key]) return rankCache[key];
+  if (Object.keys(rankCache).length > 80) rankCache = {};
   const arr = [];
   for (let a = minIv; a <= 15; a++)
     for (let d = minIv; d <= 15; d++)
@@ -845,7 +889,7 @@ function formatEntry(poke, selectedPoke, target, rank, showPreCp, leagueLabel, c
   const rankHtml = `<div class="${rankCls}" onclick="openRankModal('${poke.id}', '${leagueLabel}', ${cap}, ${maxIdx})">${rankLabel}</div>`;
 
   let preCpHtml = "";
-  if (showPreCp && selectedPoke && poke.stage > selectedPoke.stage && target.pl < 50) {
+  if (showPreCp && selectedPoke && poke.stage > selectedPoke.stage && target.pl <= 50) {
     const preCp = calcCpAtIdx(selectedPoke.atk, selectedPoke.def, selectedPoke.sta, ivs.atk, ivs.def, ivs.sta, target.idx);
     preCpHtml = `<div class="sub-info">前CP${preCp}</div>`;
   }
@@ -864,7 +908,7 @@ function calculate(overrideSel) {
 
   const family = ALL_POKEMON
     .filter(p => p.chain === sel.chain)
-    .sort((a, b) => (b.stage - a.stage) || (b.dex - a.dex));
+    .sort((a, b) => (b.stage - a.stage) || (b.dex - a.dex) || (Number(a.name.includes("(")) - Number(b.name.includes("("))));
 
   const leagues = [
     { key: "500", label: "CP500", cap: 500, cls: "c-500" },
