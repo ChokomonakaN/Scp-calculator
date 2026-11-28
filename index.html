@@ -194,6 +194,93 @@ function toKatakana(s) {
   return s.replace(/[\u3041-\u3096]/g, m => String.fromCharCode(m.charCodeAt(0) + 0x60));
 }
 
+// リージョンフォーム・別フォルム名の日本語ラベル自動付与
+function formatFormName(baseId, rfKey, formId, engName, jpName) {
+  if (!jpName) return jpName;
+  if (/[（(]/.test(jpName)) return jpName;
+
+  const raw = String(formId || rfKey || "").toUpperCase();
+  const eng = String(engName || "").toUpperCase();
+  const base = String(baseId || "").toUpperCase();
+  const suffix = raw.startsWith(base + "_") ? raw.slice(base.length + 1) : raw;
+  const check = `${suffix} ${eng}`;
+
+  let tag = "";
+  if (check.includes("ALOLA")) tag = "アローラ";
+  else if (check.includes("GALAR")) tag = "ガラル";
+  else if (check.includes("HISUI")) tag = "ヒスイ";
+  else if (check.includes("PALDEA")) {
+    if (check.includes("COMBAT")) tag = "パルデア格闘";
+    else if (check.includes("BLAZE")) tag = "パルデア炎";
+    else if (check.includes("AQUA")) tag = "パルデア水";
+    else tag = "パルデア";
+  }
+  else if (check.includes("ORIGIN")) tag = "オリジン";
+  else if (check.includes("ALTERED")) tag = "アナザー";
+  else if (check.includes("THERIAN")) tag = "れいじゅう";
+  else if (check.includes("INCARNATE")) tag = "けしん";
+  else if (check.includes("ATTACK")) tag = "アタック";
+  else if (check.includes("DEFENSE")) tag = "ディフェンス";
+  else if (check.includes("SPEED")) tag = "スピード";
+  else if (check.includes("DUSK_MANE") || check.includes("DUSK MANE")) tag = "日食";
+  else if (check.includes("DAWN_WINGS") || check.includes("DAWN WINGS")) tag = "月食";
+  else if (check.includes("BLACK")) tag = "ブラック";
+  else if (check.includes("WHITE_STRIPED")) tag = "しろすじ";
+  else if (check.includes("RED_STRIPED")) tag = "あかすじ";
+  else if (check.includes("BLUE_STRIPED")) tag = "あおすじ";
+  else if (check.includes("WHITE")) tag = "ホワイト";
+  else if (check.includes("CROWNED_SWORD") || check.includes("CROWNED SWORD")) tag = "けんのおう";
+  else if (check.includes("CROWNED_SHIELD") || check.includes("CROWNED SHIELD")) tag = "たてのおう";
+  else if (check.includes("SINGLE_STRIKE")) tag = "いちげき";
+  else if (check.includes("RAPID_STRIKE")) tag = "れんげき";
+  else if (check.includes("PLANT")) tag = "くさき";
+  else if (check.includes("SANDY")) tag = "すなち";
+  else if (check.includes("TRASH")) tag = "ゴミ";
+  else if (check.includes("ZEN")) tag = "ダルマ";
+  else if (check.includes("HEAT")) tag = "ヒート";
+  else if (check.includes("WASH")) tag = "ウォッシュ";
+  else if (check.includes("FROST")) tag = "フロスト";
+  else if (check.includes("FAN")) tag = "スピン";
+  else if (check.includes("MOW")) tag = "カット";
+  else if (check.includes("SUNNY")) tag = "たいよう";
+  else if (check.includes("RAINY")) tag = "あまみず";
+  else if (check.includes("SNOWY")) tag = "ゆきぐも";
+  else if (check.includes("SMALL")) tag = "ちいさい";
+  else if (check.includes("AVERAGE")) tag = "ふつう";
+  else if (check.includes("LARGE")) tag = "おおきい";
+  else if (check.includes("SUPER")) tag = "とくだい";
+  else if (check.includes("TEN_PERCENT") || suffix === "10") tag = "10%";
+  else if (check.includes("FIFTY_PERCENT") || suffix === "50") tag = "50%";
+  else if (check.includes("COMPLETE")) tag = "パーフェクト";
+  else if (check.includes("SKY")) tag = "スカイ";
+  else if (check.includes("UNBOUND")) tag = "ときはなたれし";
+  else if (check.includes("PIROUETTE")) tag = "ステップ";
+  else if (check.includes("BLADE")) tag = "ブレード";
+  else if (check.includes("SHIELD")) tag = "シールド";
+  else if (check.includes("AMPED")) tag = "ハイ";
+  else if (check.includes("LOW_KEY")) tag = "ロー";
+  else if (check.includes("MIDDAY")) tag = "まひる";
+  else if (check.includes("MIDNIGHT")) tag = "まよなか";
+  else if (check.includes("DUSK")) tag = "たそがれ";
+  else if (check.includes("ICE_RIDER")) tag = "はくば";
+  else if (check.includes("SHADOW_RIDER")) tag = "こくば";
+  else if (check.includes("HERO")) tag = base === "PALAFIN" ? "マイティ" : "れきせん";
+  else if (check.includes("PRIMAL")) tag = "ゲンシ";
+  else if (check.includes("FEMALE")) tag = "メス";
+  else if (check.includes("MALE")) tag = "オス";
+  else if (check.includes("BAILE")) tag = "めらめら";
+  else if (check.includes("POM_POM") || check.includes("POM-POM")) tag = "ぱちぱち";
+  else if (check.includes("PAU")) tag = "ふらふら";
+  else if (check.includes("SENSU")) tag = "まいまい";
+  else if (check.includes("WEST")) tag = "にしのうみ";
+  else if (check.includes("EAST")) tag = "ひがしのうみ";
+  else if (check.includes("OVERCAST")) tag = "ネガ";
+  else if (check.includes("SUNSHINE")) tag = "ポジ";
+  else if (suffix && suffix !== base && suffix !== "NORMAL") tag = suffix.toLowerCase();
+
+  return tag ? `${jpName}(${tag})` : jpName;
+}
+
 // 履歴管理（最大20体）
 function addHistory(id) {
   historyIds = [id, ...historyIds.filter(x => x !== id)].slice(0, 20);
@@ -336,7 +423,8 @@ function renderDropdown(query) {
 
 // 図鑑データ読み込み
 async function loadPokemonData() {
-  const saved = localStorage.getItem("pogo_min_v4");
+  try { localStorage.removeItem("pogo_min_v4"); } catch (e) {}
+  const saved = localStorage.getItem("pogo_min_v5");
   if (saved) {
     try {
       ALL_POKEMON = JSON.parse(saved);
@@ -363,12 +451,15 @@ async function loadPokemonData() {
           (childrenMap[p.id] = childrenMap[p.id] || []).push(ev.id);
         }
       });
-      if (p.regionForms) Object.values(p.regionForms).forEach(rf => {
-        if (!rf.id) return; find(rf.id);
+      if (p.regionForms) Object.entries(p.regionForms).forEach(([rfKey, rf]) => {
+        const rfUid = rf.formId || (rfKey !== p.id ? rfKey : rf.id);
+        if (!rfUid) return;
+        find(rfUid);
+        union(p.id, rfUid);
         if (rf.evolutions) rf.evolutions.forEach(ev => {
           if (ev.id) {
-            union(rf.id, ev.id);
-            (childrenMap[rf.id] = childrenMap[rf.id] || []).push(ev.id);
+            union(rfUid, ev.id);
+            (childrenMap[rfUid] = childrenMap[rfUid] || []).push(ev.id);
           }
         });
       });
@@ -390,17 +481,31 @@ async function loadPokemonData() {
       const st = stageMap[p.id] || 0;
       list.push({ id: p.id, dex: p.dexNr || 9999, name: p.names.Japanese, atk: p.stats.attack, def: p.stats.defense, sta: p.stats.stamina, chain, stage: st });
 
-      if (p.regionForms) Object.values(p.regionForms).forEach(rf => {
+      if (p.regionForms) Object.entries(p.regionForms).forEach(([rfKey, rf], idx) => {
         if (rf.stats && rf.names && rf.names.Japanese) {
-          const rfSt = stageMap[rf.id] !== undefined ? stageMap[rf.id] : st;
-          list.push({ id: rf.id, dex: p.dexNr || 9999, name: rf.names.Japanese, atk: rf.stats.attack, def: rf.stats.defense, sta: rf.stats.stamina, chain: find(rf.id) || chain, stage: rfSt });
+          const rfUid = rf.formId || (rfKey && rfKey !== p.id ? rfKey : `${p.id}_FORM_${idx}`);
+          const rfSt = stageMap[rfUid] !== undefined ? stageMap[rfUid] : (rf.id && stageMap[rf.id] !== undefined ? stageMap[rf.id] : st);
+          const rfName = formatFormName(p.id, rfKey, rf.formId, rf.names.English, rf.names.Japanese);
+          if (list.some(x => x.id === rfUid || (x.name === rfName && x.atk === rf.stats.attack && x.def === rf.stats.defense && x.sta === rf.stats.stamina))) return;
+          list.push({
+            id: rfUid,
+            dex: p.dexNr || 9999,
+            name: rfName,
+            atk: rf.stats.attack,
+            def: rf.stats.defense,
+            sta: rf.stats.stamina,
+            chain: find(rfUid) || chain,
+            stage: rfSt
+          });
         }
       });
       if (p.megaEvolutions) {
-        const megas = Object.values(p.megaEvolutions);
-        megas.forEach((mg, idx) => {
+        const megas = Object.entries(p.megaEvolutions);
+        megas.forEach(([mgKey, mg], idx) => {
           if (mg.stats && mg.names && mg.names.Japanese) {
-            list.push({ id: mg.id, dex: p.dexNr || 9999, name: mg.names.Japanese, atk: mg.stats.attack, def: mg.stats.defense, sta: mg.stats.stamina, chain, stage: 3 + idx * 0.1 });
+            const mgUid = mg.formId || (mgKey && mgKey !== p.id ? mgKey : `${p.id}_MEGA_${idx}`);
+            if (list.some(x => x.id === mgUid)) return;
+            list.push({ id: mgUid, dex: p.dexNr || 9999, name: mg.names.Japanese, atk: mg.stats.attack, def: mg.stats.defense, sta: mg.stats.stamina, chain, stage: 3 + idx * 0.1 });
           }
         });
       }
@@ -411,7 +516,7 @@ async function loadPokemonData() {
     });
 
     ALL_POKEMON = list;
-    localStorage.setItem("pogo_min_v4", JSON.stringify(ALL_POKEMON));
+    localStorage.setItem("pogo_min_v5", JSON.stringify(ALL_POKEMON));
     selectDefault();
   } catch (e) {}
 }
