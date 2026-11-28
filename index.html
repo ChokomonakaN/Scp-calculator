@@ -177,8 +177,28 @@ const CPM = [
   0.83529999, 0.83779999, 0.84029999, 0.84279999, 0.84529999
 ];
 
+// 見た目・模様・文字違いのみのポケモン（別フォルムを1体に集約）
+const COSMETIC_ONLY_DEX = new Set([
+  201, // アンノーン
+  327, // パッチール
+  412, // ミノムッチ
+  421, // チェリム
+  422, 423, // カラナクシ, トリトドン
+  585, 586, // シキジカ, メブキジカ
+  649, // ゲノセクト
+  664, 665, 666, // コフキムシ, コフーライ, ビビヨン
+  669, 671, // フラベベ, フラージェス
+  676, // トリミアン
+  854, 855, // ヤバチャ, ポットデス
+  869, // マホイップ
+  925, // イッカネズミ
+  931, // イキリンコ
+  978, // シャリタツ
+  982, // ノココッチ
+  1012, 1013 // チャデス, ヤバソチャ
+]);
+
 let ALL_POKEMON = [];
-let selectedPokeId = "CHARMANDER";
 let ivs = { atk: 15, def: 15, sta: 15 };
 let minIvFloor = 0;
 let rankCache = {};
@@ -190,95 +210,188 @@ try {
   historyIds = [];
 }
 
+let selectedPokeId = historyIds[0] || "CHARMANDER";
+
 function toKatakana(s) {
   return s.replace(/[\u3041-\u3096]/g, m => String.fromCharCode(m.charCodeAt(0) + 0x60));
 }
 
-// リージョンフォーム・別フォルム名の日本語ラベル自動付与
-function formatFormName(baseId, rfKey, formId, engName, jpName) {
-  if (!jpName) return jpName;
-  if (/[（(]/.test(jpName)) return jpName;
+// 先頭の地方名や末尾のカッコを除いた純粋なポケモン名を取得
+function cleanBaseJpName(name) {
+  return String(name || "")
+    .replace(/^(アローラ|ガラル|ヒスイ|パルデア)[\s　]*/, "")
+    .replace(/[（(][^）)]*[）)]$/, "")
+    .trim();
+}
 
+// リージョン・バトルフォルムの日本語タグ判定
+function getFormMeta(dex, baseId, rfKey, formId, engName, rfStats) {
   const raw = String(formId || rfKey || "").toUpperCase();
   const eng = String(engName || "").toUpperCase();
   const base = String(baseId || "").toUpperCase();
   const suffix = raw.startsWith(base + "_") ? raw.slice(base.length + 1) : raw;
   const check = `${suffix} ${eng}`;
 
-  let tag = "";
-  if (check.includes("ALOLA")) tag = "アローラ";
-  else if (check.includes("GALAR")) tag = "ガラル";
-  else if (check.includes("HISUI")) tag = "ヒスイ";
-  else if (check.includes("PALDEA")) {
-    if (check.includes("COMBAT")) tag = "パルデア格闘";
-    else if (check.includes("BLAZE")) tag = "パルデア炎";
-    else if (check.includes("AQUA")) tag = "パルデア水";
-    else tag = "パルデア";
+  // リージョンフォルム（種族値が通常種と同じでも残す）
+  if (check.includes("ALOLA")) return { tag: "アローラ", keepSameStats: true };
+  if (check.includes("GALAR")) {
+    if (dex === 555 && check.includes("ZEN")) return { tag: "ガラルダルマ", keepSameStats: true };
+    return { tag: "ガラル", keepSameStats: true };
   }
-  else if (check.includes("ORIGIN")) tag = "オリジン";
-  else if (check.includes("ALTERED")) tag = "アナザー";
-  else if (check.includes("THERIAN")) tag = "れいじゅう";
-  else if (check.includes("INCARNATE")) tag = "けしん";
-  else if (check.includes("ATTACK")) tag = "アタック";
-  else if (check.includes("DEFENSE")) tag = "ディフェンス";
-  else if (check.includes("SPEED")) tag = "スピード";
-  else if (check.includes("DUSK_MANE") || check.includes("DUSK MANE")) tag = "日食";
-  else if (check.includes("DAWN_WINGS") || check.includes("DAWN WINGS")) tag = "月食";
-  else if (check.includes("BLACK")) tag = "ブラック";
-  else if (check.includes("WHITE_STRIPED")) tag = "しろすじ";
-  else if (check.includes("RED_STRIPED")) tag = "あかすじ";
-  else if (check.includes("BLUE_STRIPED")) tag = "あおすじ";
-  else if (check.includes("WHITE")) tag = "ホワイト";
-  else if (check.includes("CROWNED_SWORD") || check.includes("CROWNED SWORD")) tag = "けんのおう";
-  else if (check.includes("CROWNED_SHIELD") || check.includes("CROWNED SHIELD")) tag = "たてのおう";
-  else if (check.includes("SINGLE_STRIKE")) tag = "いちげき";
-  else if (check.includes("RAPID_STRIKE")) tag = "れんげき";
-  else if (check.includes("PLANT")) tag = "くさき";
-  else if (check.includes("SANDY")) tag = "すなち";
-  else if (check.includes("TRASH")) tag = "ゴミ";
-  else if (check.includes("ZEN")) tag = "ダルマ";
-  else if (check.includes("HEAT")) tag = "ヒート";
-  else if (check.includes("WASH")) tag = "ウォッシュ";
-  else if (check.includes("FROST")) tag = "フロスト";
-  else if (check.includes("FAN")) tag = "スピン";
-  else if (check.includes("MOW")) tag = "カット";
-  else if (check.includes("SUNNY")) tag = "たいよう";
-  else if (check.includes("RAINY")) tag = "あまみず";
-  else if (check.includes("SNOWY")) tag = "ゆきぐも";
-  else if (check.includes("SMALL")) tag = "ちいさい";
-  else if (check.includes("AVERAGE")) tag = "ふつう";
-  else if (check.includes("LARGE")) tag = "おおきい";
-  else if (check.includes("SUPER")) tag = "とくだい";
-  else if (check.includes("TEN_PERCENT") || suffix === "10") tag = "10%";
-  else if (check.includes("FIFTY_PERCENT") || suffix === "50") tag = "50%";
-  else if (check.includes("COMPLETE")) tag = "パーフェクト";
-  else if (check.includes("SKY")) tag = "スカイ";
-  else if (check.includes("UNBOUND")) tag = "ときはなたれし";
-  else if (check.includes("PIROUETTE")) tag = "ステップ";
-  else if (check.includes("BLADE")) tag = "ブレード";
-  else if (check.includes("SHIELD")) tag = "シールド";
-  else if (check.includes("AMPED")) tag = "ハイ";
-  else if (check.includes("LOW_KEY")) tag = "ロー";
-  else if (check.includes("MIDDAY")) tag = "まひる";
-  else if (check.includes("MIDNIGHT")) tag = "まよなか";
-  else if (check.includes("DUSK")) tag = "たそがれ";
-  else if (check.includes("ICE_RIDER")) tag = "はくば";
-  else if (check.includes("SHADOW_RIDER")) tag = "こくば";
-  else if (check.includes("HERO")) tag = base === "PALAFIN" ? "マイティ" : "れきせん";
-  else if (check.includes("PRIMAL")) tag = "ゲンシ";
-  else if (check.includes("FEMALE")) tag = "メス";
-  else if (check.includes("MALE")) tag = "オス";
-  else if (check.includes("BAILE")) tag = "めらめら";
-  else if (check.includes("POM_POM") || check.includes("POM-POM")) tag = "ぱちぱち";
-  else if (check.includes("PAU")) tag = "ふらふら";
-  else if (check.includes("SENSU")) tag = "まいまい";
-  else if (check.includes("WEST")) tag = "にしのうみ";
-  else if (check.includes("EAST")) tag = "ひがしのうみ";
-  else if (check.includes("OVERCAST")) tag = "ネガ";
-  else if (check.includes("SUNSHINE")) tag = "ポジ";
-  else if (suffix && suffix !== base && suffix !== "NORMAL") tag = suffix.toLowerCase();
+  if (check.includes("HISUI")) return { tag: "ヒスイ", keepSameStats: true };
+  if (check.includes("PALDEA")) {
+    if (check.includes("COMBAT")) return { tag: "パルデア格闘", keepSameStats: true };
+    if (check.includes("BLAZE")) return { tag: "パルデア炎", keepSameStats: true };
+    if (check.includes("AQUA")) return { tag: "パルデア水", keepSameStats: true };
+    return { tag: "パルデア", keepSameStats: true };
+  }
 
-  return tag ? `${jpName}(${tag})` : jpName;
+  // メテノ（りゅうせい / コアの2種のみ）
+  if (dex === 774) {
+    const isCoreKey = /CORE|RED|ORANGE|YELLOW|GREEN|BLUE|INDIGO|VIOLET/.test(check);
+    const isMeteor = check.includes("METEOR") || (!isCoreKey && rfStats && rfStats.defense >= rfStats.attack);
+    return { tag: isMeteor ? "りゅうせいのすがた" : "コアのすがた", keepSameStats: true };
+  }
+
+  // 図鑑番号ごとの専用バトルフォルム
+  if (dex === 150 && (suffix === "A" || check.includes("ARMOR"))) return { tag: "アーマード", keepSameStats: false };
+  if (dex === 351) {
+    if (check.includes("SUNNY")) return { tag: "たいよう", keepSameStats: true };
+    if (check.includes("RAINY")) return { tag: "あまみず", keepSameStats: true };
+    if (check.includes("SNOWY")) return { tag: "ゆきぐも", keepSameStats: true };
+  }
+  if ((dex === 382 || dex === 383) && check.includes("PRIMAL")) return { tag: "ゲンシ", keepSameStats: false };
+  if (dex === 386) {
+    if (check.includes("ATTACK")) return { tag: "アタック", keepSameStats: false };
+    if (check.includes("DEFENSE")) return { tag: "ディフェンス", keepSameStats: false };
+    if (check.includes("SPEED")) return { tag: "スピード", keepSameStats: false };
+  }
+  if (dex === 413) {
+    if (check.includes("PLANT")) return { tag: "くさき", keepSameStats: false };
+    if (check.includes("SANDY")) return { tag: "すなち", keepSameStats: false };
+    if (check.includes("TRASH")) return { tag: "ゴミ", keepSameStats: false };
+  }
+  if (dex === 479) {
+    if (check.includes("HEAT")) return { tag: "ヒート", keepSameStats: true };
+    if (check.includes("WASH")) return { tag: "ウォッシュ", keepSameStats: true };
+    if (check.includes("FROST")) return { tag: "フロスト", keepSameStats: true };
+    if (check.includes("FAN")) return { tag: "スピン", keepSameStats: true };
+    if (check.includes("MOW")) return { tag: "カット", keepSameStats: true };
+  }
+  if (dex === 483 || dex === 484 || dex === 487) {
+    if (check.includes("ORIGIN")) return { tag: "オリジン", keepSameStats: false };
+    if (check.includes("ALTERED")) return { tag: "アナザー", keepSameStats: false };
+  }
+  if (dex === 492) {
+    if (check.includes("SKY")) return { tag: "スカイ", keepSameStats: false };
+    if (check.includes("LAND")) return { tag: "ランド", keepSameStats: false };
+  }
+  if (dex === 550 && check.includes("WHITE_STRIPED")) return { tag: "しろすじ", keepSameStats: true };
+  if (dex === 555 && check.includes("ZEN")) return { tag: "ダルマ", keepSameStats: false };
+  if (dex === 641 || dex === 642 || dex === 645 || dex === 905) {
+    if (check.includes("THERIAN")) return { tag: "れいじゅう", keepSameStats: false };
+    if (check.includes("INCARNATE")) return { tag: "けしん", keepSameStats: false };
+  }
+  if (dex === 646) {
+    if (check.includes("BLACK")) return { tag: "ブラック", keepSameStats: false };
+    if (check.includes("WHITE")) return { tag: "ホワイト", keepSameStats: false };
+  }
+  if (dex === 648) {
+    if (check.includes("PIROUETTE")) return { tag: "ステップ", keepSameStats: false };
+    if (check.includes("ARIA")) return { tag: "ボイス", keepSameStats: false };
+  }
+  if (dex === 670 && check.includes("ETERNAL")) return { tag: "えいえんのはな", keepSameStats: false };
+  if (dex === 681) {
+    if (check.includes("BLADE")) return { tag: "ブレード", keepSameStats: false };
+    if (check.includes("SHIELD")) return { tag: "シールド", keepSameStats: false };
+  }
+  if (dex === 710 || dex === 711) {
+    if (check.includes("SMALL")) return { tag: "ちいさい", keepSameStats: false };
+    if (check.includes("AVERAGE")) return { tag: "ふつう", keepSameStats: false };
+    if (check.includes("LARGE")) return { tag: "おおきい", keepSameStats: false };
+    if (check.includes("SUPER")) return { tag: "とくだい", keepSameStats: false };
+  }
+  if (dex === 718) {
+    if (check.includes("TEN_PERCENT") || suffix === "10") return { tag: "10%", keepSameStats: false };
+    if (check.includes("FIFTY_PERCENT") || suffix === "50") return { tag: "50%", keepSameStats: false };
+    if (check.includes("COMPLETE")) return { tag: "パーフェクト", keepSameStats: false };
+  }
+  if (dex === 720) {
+    if (check.includes("UNBOUND")) return { tag: "ときはなたれし", keepSameStats: false };
+    if (check.includes("CONFINED")) return { tag: "いましめられし", keepSameStats: false };
+  }
+  if (dex === 741) {
+    if (check.includes("BAILE")) return { tag: "めらめら", keepSameStats: true };
+    if (check.includes("POM")) return { tag: "ぱちぱち", keepSameStats: true };
+    if (check.includes("PAU")) return { tag: "ふらふら", keepSameStats: true };
+    if (check.includes("SENSU")) return { tag: "まいまい", keepSameStats: true };
+  }
+  if (dex === 745) {
+    if (check.includes("MIDDAY")) return { tag: "まひる", keepSameStats: false };
+    if (check.includes("MIDNIGHT")) return { tag: "まよなか", keepSameStats: false };
+    if (check.includes("DUSK")) return { tag: "たそがれ", keepSameStats: false };
+  }
+  if (dex === 746) {
+    if (check.includes("SCHOOL")) return { tag: "むれた", keepSameStats: false };
+    if (check.includes("SOLO")) return { tag: "たんどく", keepSameStats: false };
+  }
+  if (dex === 800) {
+    if (check.includes("DUSK_MANE") || check.includes("DUSK MANE")) return { tag: "日食", keepSameStats: false };
+    if (check.includes("DAWN_WINGS") || check.includes("DAWN WINGS")) return { tag: "月食", keepSameStats: false };
+    if (check.includes("ULTRA")) return { tag: "ウルトラ", keepSameStats: false };
+  }
+  if (dex === 875) {
+    if (check.includes("NOICE")) return { tag: "ナイスフェイス", keepSameStats: false };
+    if (check.includes("ICE")) return { tag: "アイスフェイス", keepSameStats: false };
+  }
+  if (dex === 877) {
+    if (check.includes("HANGRY")) return { tag: "はらぺこ", keepSameStats: false };
+    if (check.includes("FULL_BELLY")) return { tag: "まんぷく", keepSameStats: false };
+  }
+  if (dex === 888) {
+    if (check.includes("CROWNED")) return { tag: "けんのおう", keepSameStats: false };
+    if (check.includes("HERO")) return { tag: "れきせん", keepSameStats: false };
+  }
+  if (dex === 889) {
+    if (check.includes("CROWNED")) return { tag: "たてのおう", keepSameStats: false };
+    if (check.includes("HERO")) return { tag: "れきせん", keepSameStats: false };
+  }
+  if (dex === 890 && check.includes("ETERNAMAX")) return { tag: "ムゲンダイマックス", keepSameStats: false };
+  if (dex === 892) {
+    if (check.includes("SINGLE_STRIKE") || check.includes("SINGLE STRIKE")) return { tag: "いちげき", keepSameStats: true };
+    if (check.includes("RAPID_STRIKE") || check.includes("RAPID STRIKE")) return { tag: "れんげき", keepSameStats: true };
+  }
+  if (dex === 898) {
+    if (check.includes("ICE_RIDER") || check.includes("ICE RIDER")) return { tag: "はくば", keepSameStats: false };
+    if (check.includes("SHADOW_RIDER") || check.includes("SHADOW RIDER")) return { tag: "こくば", keepSameStats: false };
+  }
+  if (dex === 901 && check.includes("BLOODMOON")) return { tag: "アカツキ", keepSameStats: false };
+  if (dex === 964) {
+    if (check.includes("HERO")) return { tag: "マイティ", keepSameStats: false };
+    if (check.includes("ZERO")) return { tag: "ナイーブ", keepSameStats: false };
+  }
+  if (dex === 999) {
+    if (check.includes("ROAMING")) return { tag: "とほ", keepSameStats: false };
+    if (check.includes("CHEST")) return { tag: "はこ", keepSameStats: false };
+  }
+  if (dex === 1017) {
+    if (check.includes("WELLSPRING")) return { tag: "いどのめん", keepSameStats: true };
+    if (check.includes("HEARTHFLAME")) return { tag: "かまどのめん", keepSameStats: true };
+    if (check.includes("CORNERSTONE")) return { tag: "いしずえのめん", keepSameStats: true };
+    if (check.includes("TEAL")) return { tag: "みどりのめん", keepSameStats: true };
+  }
+  if (dex === 1024) {
+    if (check.includes("TERASTAL")) return { tag: "テラスタル", keepSameStats: false };
+    if (check.includes("STELLAR")) return { tag: "ステラ", keepSameStats: false };
+  }
+
+  // 性別で種族値が異なるポケモン用（同じ種族値なら自動除外）
+  if (check.includes("FEMALE")) return { tag: "メス", keepSameStats: false };
+  if (check.includes("MALE")) return { tag: "オス", keepSameStats: false };
+
+  // その他（種族値が異なる新規バトルフォルムのみ採用、コスチューム等は自動除外）
+  const fallbackTag = (suffix && suffix !== base && suffix !== "NORMAL") ? suffix.toLowerCase() : "";
+  return { tag: fallbackTag, keepSameStats: false };
 }
 
 // 履歴管理（最大20体）
@@ -441,20 +554,20 @@ async function fetchPokedexJson() {
 
 // 図鑑データ読み込み
 async function loadPokemonData() {
-  const saved = localStorage.getItem("pogo_min_v7");
+  const saved = localStorage.getItem("pogo_min_v8");
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 500) {
         ALL_POKEMON = parsed;
-        selectDefault();
+        selectDefault(false, true);
         return;
       }
     } catch (e) {}
   }
 
   ALL_POKEMON = FALLBACK_DATA;
-  selectDefault();
+  selectDefault(false, false);
 
   const raw = await fetchPokedexJson();
   if (!raw) return;
@@ -517,12 +630,23 @@ async function loadPokemonData() {
     raw.forEach(p => {
       if (!p || !p.stats || !p.names || !p.names.Japanese) return;
       const pid = cleanId(p.id);
+      const dex = p.dexNr || 9999;
       const chain = find(pid);
       const st = stageMap[pid] || 0;
+      const pureName = cleanBaseJpName(p.names.Japanese);
+      let baseDisplayName = pureName;
+
+      // メテノの通常データに姿名を設定
+      if (dex === 774) {
+        baseDisplayName = (p.stats.attack > p.stats.defense)
+          ? `${pureName}(コアのすがた)`
+          : `${pureName}(りゅうせいのすがた)`;
+      }
+
       list.push({
         id: pid,
-        dex: p.dexNr || 9999,
-        name: p.names.Japanese,
+        dex,
+        name: baseDisplayName,
         atk: p.stats.attack,
         def: p.stats.defense,
         sta: p.stats.stamina,
@@ -530,26 +654,40 @@ async function loadPokemonData() {
         stage: st
       });
 
-      if (p.regionForms && typeof p.regionForms === "object") {
+      if (p.regionForms && typeof p.regionForms === "object" && !COSMETIC_ONLY_DEX.has(dex)) {
         Object.entries(p.regionForms).forEach(([rfKey, rf], idx) => {
-          if (rf && rf.stats && rf.names && rf.names.Japanese) {
-            const rfUid = cleanId(rf.formId || (rfKey && rfKey !== p.id ? rfKey : `${pid}_FORM_${idx}`));
-            const rfSt = Math.max(st, stageMap[rfUid] || 0, (rf.id && stageMap[cleanId(rf.id)]) || 0);
-            const rfName = formatFormName(pid, rfKey, rf.formId, rf.names.English, rf.names.Japanese);
-            if (list.some(x => x.id === rfUid || (x.name === rfName && x.atk === rf.stats.attack && x.def === rf.stats.defense && x.sta === rf.stats.stamina))) return;
-            list.push({
-              id: rfUid,
-              dex: p.dexNr || 9999,
-              name: rfName,
-              atk: rf.stats.attack,
-              def: rf.stats.defense,
-              sta: rf.stats.stamina,
-              chain: find(rfUid) || chain,
-              stage: rfSt
-            });
-          }
+          if (!rf || !rf.stats || !rf.names || !rf.names.Japanese) return;
+          const rfUid = cleanId(rf.formId || (rfKey && rfKey !== p.id ? rfKey : `${pid}_FORM_${idx}`));
+          const meta = getFormMeta(dex, pid, rfKey, rf.formId, rf.names.English, rf.stats);
+          if (!meta || !meta.tag) return;
+
+          const rfName = `${pureName}(${meta.tag})`;
+
+          // 同一IDまたは同一表示名の重複を除外
+          if (list.some(x => x.id === rfUid || (x.dex === dex && x.name === rfName))) return;
+
+          // 見た目違い・コスチューム等で種族値が完全一致するものを除外
+          if (!meta.keepSameStats && list.some(x =>
+            x.dex === dex &&
+            x.atk === rf.stats.attack &&
+            x.def === rf.stats.defense &&
+            x.sta === rf.stats.stamina
+          )) return;
+
+          const rfSt = Math.max(st, stageMap[rfUid] || 0, (rf.id && stageMap[cleanId(rf.id)]) || 0);
+          list.push({
+            id: rfUid,
+            dex,
+            name: rfName,
+            atk: rf.stats.attack,
+            def: rf.stats.defense,
+            sta: rf.stats.stamina,
+            chain: find(rfUid) || chain,
+            stage: rfSt
+          });
         });
       }
+
       if (p.megaEvolutions && typeof p.megaEvolutions === "object") {
         Object.entries(p.megaEvolutions).forEach(([mgKey, mg], idx) => {
           if (mg && mg.stats && mg.names && mg.names.Japanese) {
@@ -557,7 +695,7 @@ async function loadPokemonData() {
             if (list.some(x => x.id === mgUid)) return;
             list.push({
               id: mgUid,
-              dex: p.dexNr || 9999,
+              dex,
               name: mg.names.Japanese,
               atk: mg.stats.attack,
               def: mg.stats.defense,
@@ -571,7 +709,7 @@ async function loadPokemonData() {
     });
 
     FALLBACK_DATA.filter(x => x.chain === "C679").forEach(ex => {
-      if (!list.some(p => p.name === ex.name)) list.push(ex);
+      if (!list.some(p => p.dex === ex.dex)) list.push(ex);
     });
 
     if (list.length > 500) {
@@ -580,22 +718,23 @@ async function loadPokemonData() {
         localStorage.removeItem("pogo_min_v4");
         localStorage.removeItem("pogo_min_v5");
         localStorage.removeItem("pogo_min_v6");
-        localStorage.setItem("pogo_min_v7", JSON.stringify(ALL_POKEMON));
+        localStorage.removeItem("pogo_min_v7");
+        localStorage.setItem("pogo_min_v8", JSON.stringify(ALL_POKEMON));
       } catch (e) {}
-      selectDefault(document.activeElement === pokeInput);
+      selectDefault(document.activeElement === pokeInput, true);
       if (pokeList.style.display === "block") renderDropdown(pokeInput.value);
     }
   } catch (e) {}
 }
 
-function selectDefault(keepInput) {
+function selectDefault(keepInput, isFullData) {
   const cur = ALL_POKEMON.find(p => p.id === selectedPokeId) || ALL_POKEMON.find(p => p.name === "ヒトカゲ") || ALL_POKEMON[0];
   if (cur) {
-    selectedPokeId = cur.id;
+    if (isFullData) selectedPokeId = cur.id;
     if (!keepInput) pokeInput.value = cur.name;
-    if (historyIds.length === 0) addHistory(cur.id);
+    if (isFullData && historyIds.length === 0) addHistory(cur.id);
     else renderHistory();
-    calculate();
+    calculate(cur);
   }
 }
 
@@ -719,8 +858,8 @@ function formatEntry(poke, selectedPoke, target, rank, showPreCp, leagueLabel, c
   `;
 }
 
-function calculate() {
-  const sel = ALL_POKEMON.find(p => p.id === selectedPokeId);
+function calculate(overrideSel) {
+  const sel = overrideSel || ALL_POKEMON.find(p => p.id === selectedPokeId);
   if (!sel) return;
 
   const family = ALL_POKEMON
