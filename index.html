@@ -38,4 +38,569 @@
   .iv-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
   .iv-group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; border-radius: 6px; overflow: hidden; }
   .iv-cell { height: 40px; display: flex; align-items: center; justify-content: center; background: #d8c8c7; color: #fff; font-weight: bold; font-size: 14px; cursor: pointer; }
-  .iv
+  .iv-cell.active { background: #e07a72; }
+
+  /* みんポケ風テーブル */
+  .league-header { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; font-weight: bold; font-size: 13px; text-align: center; }
+  .lh-500 { background: #eefaf0; padding: 6px 0; color: #2e7d32; }
+  .lh-sl  { background: #eef6fc; padding: 6px 0; color: #1565c0; }
+  .lh-hl  { background: #fdf9ee; padding: 6px 0; color: #ef6c00; }
+  .lh-ml  { background: #faeffa; padding: 6px 0; color: #8e24aa; }
+
+  .poke-block { border-bottom: 1px solid #ddd; }
+  .poke-name-bar { text-align: center; font-weight: bold; font-size: 14px; padding: 6px 4px; background: #fff; border-bottom: 1px solid #eee; color: #222; }
+  .poke-name-bar.is-selected { background: #f5f5f5; }
+  .league-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .league-cell { padding: 8px 2px; text-align: center; border-right: 1px solid #eaeaea; line-height: 1.35; }
+  .league-cell:last-child { border-right: none; }
+  .c-500 { background: #f4fbf6; }
+  .c-sl  { background: #f4f9fd; }
+  .c-hl  { background: #fefcf5; }
+  .c-ml  { background: #fcf5fc; }
+
+  .rank-txt { font-size: 15px; font-weight: bold; text-decoration: underline; color: #111; display: inline-block; margin-bottom: 2px; cursor: pointer; }
+  .rank-red { color: #ff2d55; }
+  .rank-orange { color: #d97706; }
+  .sub-info { font-size: 11px; color: #666; }
+  .atk-info { font-size: 11px; color: #c62828; font-weight: bold; }
+  .lv51-box { margin-top: 6px; padding-top: 5px; border-top: 1px dashed #ddd; }
+
+  /* 1〜100位ランキングモーダル */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; padding: 12px; }
+  .modal-box { background: #fff; width: 100%; max-width: 440px; max-height: 85vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+  .modal-head { background: #546e7a; color: #fff; padding: 10px 12px; font-weight: bold; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .modal-close { background: rgba(255,255,255,0.25); border: none; color: #fff; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; font-weight: bold; cursor: pointer; }
+  .modal-sub { background: #f5f5f5; padding: 6px 10px; font-size: 11px; color: #555; text-align: center; border-bottom: 1px solid #ddd; }
+  .modal-scroll { overflow-y: auto; flex: 1; }
+  .rank-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
+  .rank-table th { position: sticky; top: 0; background: #eee; color: #333; padding: 6px 2px; border-bottom: 1px solid #ccc; font-size: 11px; }
+  .rank-table td { padding: 7px 2px; border-bottom: 1px solid #eee; }
+  .rank-table tr:active, .rank-table tr.current-iv { background: #fdecea; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div id="historyBar" class="history-bar"></div>
+
+<div class="top-bar">
+  <div class="poke-picker">
+    <input type="text" id="pokeInput" class="poke-input" placeholder="ポケモンを選択" autocomplete="off">
+    <div id="pokeList" class="poke-list"></div>
+  </div>
+  <button type="button" id="btnClearSearch" class="clear-btn" onclick="clearSearch(event)" aria-label="検索文字削除">×</button>
+  <button type="button" id="btnFloor6" class="floor-btn" onclick="toggleMinIv(6)">
+    <span>シャドウ</span><span>(最低6)</span>
+  </button>
+  <button type="button" id="btnFloor10" class="floor-btn" onclick="toggleMinIv(10)">
+    <span>タスク</span><span>(最低10)</span>
+  </button>
+</div>
+
+<div class="iv-section">
+  <div class="iv-row">
+    <div class="iv-header"><span id="lblAtk">攻撃 : 15</span><button class="zero-btn" onclick="setIv('atk',0)">0にする</button></div>
+    <div class="iv-bar" id="barAtk"></div>
+  </div>
+  <div class="iv-row">
+    <div class="iv-header"><span id="lblDef">防御 : 15</span><button class="zero-btn" onclick="setIv('def',0)">0にする</button></div>
+    <div class="iv-bar" id="barDef"></div>
+  </div>
+  <div class="iv-row">
+    <div class="iv-header"><span id="lblSta">HP : 15</span><button class="zero-btn" onclick="setIv('sta',0)">0にする</button></div>
+    <div class="iv-bar" id="barSta"></div>
+  </div>
+</div>
+
+<div class="league-header">
+  <div class="lh-500">500</div>
+  <div class="lh-sl">SL</div>
+  <div class="lh-hl">HL</div>
+  <div class="lh-ml">ML</div>
+</div>
+<div id="resultsContainer"></div>
+
+<!-- 100位ランキングポップアップ -->
+<div id="rankModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span id="modalTitle">ランキング</span>
+      <button type="button" class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-sub">行をタップするとその個体値をセットします</div>
+    <div class="modal-scroll">
+      <table class="rank-table">
+        <thead>
+          <tr>
+            <th>順位</th>
+            <th>個体値/PL</th>
+            <th>SCP</th>
+            <th>CP</th>
+            <th>攻</th>
+            <th>防</th>
+            <th>HP</th>
+          </tr>
+        </thead>
+        <tbody id="modalBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const FALLBACK_DATA = [
+  { id: "CHARIZARD_MEGA_Y", dex: 6, name: "メガリザードンY", atk: 319, def: 212, sta: 186, chain: "C4", stage: 3.2 },
+  { id: "CHARIZARD_MEGA_X", dex: 6, name: "メガリザードンX", atk: 273, def: 213, sta: 186, chain: "C4", stage: 3.1 },
+  { id: "CHARIZARD", dex: 6, name: "リザードン", atk: 223, def: 173, sta: 186, chain: "C4", stage: 2 },
+  { id: "CHARMELEON", dex: 5, name: "リザード", atk: 158, def: 126, sta: 151, chain: "C4", stage: 1 },
+  { id: "CHARMANDER", dex: 4, name: "ヒトカゲ", atk: 116, def: 93, sta: 118, chain: "C4", stage: 0 },
+  { id: "WHISCASH", dex: 340, name: "ナマズン", atk: 151, def: 141, sta: 242, chain: "C339", stage: 1 },
+  { id: "BARBOACH", dex: 339, name: "ドジョッチ", atk: 93, def: 82, sta: 137, chain: "C339", stage: 0 },
+  { id: "AEGISLASH_SHIELD", dex: 681, name: "ギルガルド(シールド)", atk: 97, def: 291, sta: 155, chain: "C679", stage: 2 },
+  { id: "AEGISLASH_BLADE", dex: 681, name: "ギルガルド(ブレード)", atk: 291, def: 97, sta: 155, chain: "C679", stage: 2 },
+  { id: "DOUBLADE", dex: 680, name: "ニダンギル", atk: 188, def: 206, sta: 153, chain: "C679", stage: 1 },
+  { id: "HONEDGE", dex: 679, name: "ヒトツキ", atk: 135, def: 139, sta: 128, chain: "C679", stage: 0 }
+];
+
+const CPM = [
+  0.094, 0.135137432, 0.16639787, 0.192650919, 0.21573247, 0.236572661, 0.25572005, 0.273530381,
+  0.29024988, 0.306057377, 0.3210876, 0.335445036, 0.34921268, 0.362457751, 0.37523559, 0.387592406,
+  0.39956728, 0.411193551, 0.42250001, 0.432926419, 0.44310755, 0.4530599578, 0.46279839, 0.472336083,
+  0.48168495, 0.4908558, 0.49985844, 0.508701765, 0.51739395, 0.525942511, 0.53435433, 0.542635767,
+  0.55079269, 0.558830576, 0.56675452, 0.574569153, 0.58227891, 0.589887917, 0.59740001, 0.604818814,
+  0.61215729, 0.619399365, 0.62656713, 0.633644533, 0.64065295, 0.647576426, 0.65443563, 0.661214806,
+  0.667934, 0.674577537, 0.68116492, 0.687680648, 0.69414365, 0.700538673, 0.70688421, 0.713164996,
+  0.71939909, 0.725571552, 0.7317, 0.734741009, 0.73776948, 0.740785574, 0.74378943, 0.746781211,
+  0.74976104, 0.752729087, 0.75568551, 0.758630378, 0.76156384, 0.764486065, 0.76739717, 0.770297266,
+  0.7731865, 0.776064962, 0.77893275, 0.781790055, 0.78463697, 0.787473578, 0.79030001, 0.792803968,
+  0.79530001, 0.797800015, 0.8003, 0.802799995, 0.8053, 0.8078, 0.81029999, 0.812799985,
+  0.81529999, 0.81779999, 0.82029999, 0.82279999, 0.82529999, 0.82779999, 0.83029999, 0.83279999,
+  0.83529999, 0.83779999, 0.84029999, 0.84279999, 0.84529999
+];
+
+let ALL_POKEMON = [];
+let selectedPokeId = "CHARMANDER";
+let ivs = { atk: 15, def: 15, sta: 15 };
+let minIvFloor = 0;
+let rankCache = {};
+let historyIds = [];
+
+try {
+  historyIds = JSON.parse(localStorage.getItem("pogo_hist_v1") || "[]");
+} catch (e) {
+  historyIds = [];
+}
+
+function toKatakana(s) {
+  return s.replace(/[\u3041-\u3096]/g, m => String.fromCharCode(m.charCodeAt(0) + 0x60));
+}
+
+// 履歴管理（最大20体）
+function addHistory(id) {
+  historyIds = [id, ...historyIds.filter(x => x !== id)].slice(0, 20);
+  try { localStorage.setItem("pogo_hist_v1", JSON.stringify(historyIds)); } catch (e) {}
+  renderHistory();
+}
+
+function renderHistory() {
+  const bar = document.getElementById("historyBar");
+  if (!bar) return;
+  bar.innerHTML = "";
+  historyIds.forEach(id => {
+    const p = ALL_POKEMON.find(x => x.id === id);
+    if (!p) return;
+    const chars = Array.from(p.name).slice(0, 4);
+    while (chars.length < 4) chars.push(" ");
+    const div = document.createElement("div");
+    div.className = "hist-item" + (id === selectedPokeId ? " active" : "");
+    div.innerHTML = `<span>${chars[0]}</span><span>${chars[1]}</span><span>${chars[2]}</span><span>${chars[3]}</span>`;
+    div.onclick = () => {
+      selectedPokeId = p.id;
+      pokeInput.value = p.name;
+      renderHistory();
+      calculate();
+    };
+    bar.appendChild(div);
+  });
+}
+
+function toggleMinIv(floor) {
+  minIvFloor = (minIvFloor === floor) ? 0 : floor;
+  document.getElementById("btnFloor6").className = "floor-btn" + (minIvFloor === 6 ? " active" : "");
+  document.getElementById("btnFloor10").className = "floor-btn" + (minIvFloor === 10 ? " active" : "");
+  if (minIvFloor > 0) {
+    if (ivs.atk < minIvFloor) ivs.atk = minIvFloor;
+    if (ivs.def < minIvFloor) ivs.def = minIvFloor;
+    if (ivs.sta < minIvFloor) ivs.sta = minIvFloor;
+    updateIvBarsUI();
+  }
+  calculate();
+}
+
+// 個体値バー初期化
+function initIvBars() {
+  const map = { atk: "barAtk", def: "barDef", sta: "barSta" };
+  Object.keys(map).forEach(key => {
+    const bar = document.getElementById(map[key]);
+    bar.innerHTML = "";
+    for (let g = 0; g < 3; g++) {
+      const grp = document.createElement("div");
+      grp.className = "iv-group";
+      for (let i = 1; i <= 5; i++) {
+        const val = g * 5 + i;
+        const cell = document.createElement("div");
+        cell.className = "iv-cell";
+        cell.id = `iv_${key}_${val}`;
+        cell.textContent = val;
+        cell.onclick = () => setIv(key, ivs[key] === val ? 0 : val);
+        grp.appendChild(cell);
+      }
+      bar.appendChild(grp);
+    }
+  });
+  updateIvBarsUI();
+}
+
+function setIv(key, val) {
+  ivs[key] = val;
+  updateIvBarsUI();
+  calculate();
+}
+
+function updateIvBarsUI() {
+  const labels = { atk: ["lblAtk", "攻撃"], def: ["lblDef", "防御"], sta: ["lblSta", "HP"] };
+  Object.keys(labels).forEach(k => {
+    document.getElementById(labels[k][0]).textContent = `${labels[k][1]} : ${ivs[k]}`;
+    for (let v = 1; v <= 15; v++) {
+      const el = document.getElementById(`iv_${k}_${v}`);
+      if (el) el.className = "iv-cell" + (v <= ivs[k] ? " active" : "");
+    }
+  });
+}
+
+// 検索＆選択UI
+const pokeInput = document.getElementById("pokeInput");
+const pokeList = document.getElementById("pokeList");
+
+function clearSearch(e) {
+  if (e) e.stopPropagation();
+  if (pokeInput.value !== "") {
+    pokeInput.value = "";
+    renderDropdown("");
+    pokeList.style.display = "block";
+    pokeInput.focus();
+  } else {
+    pokeList.style.display = "none";
+    pokeInput.blur();
+    const cur = ALL_POKEMON.find(p => p.id === selectedPokeId);
+    if (cur) pokeInput.value = cur.name;
+  }
+}
+
+pokeInput.addEventListener("focus", () => {
+  pokeInput.select();
+  renderDropdown("");
+  pokeList.style.display = "block";
+});
+
+pokeInput.addEventListener("input", () => {
+  renderDropdown(pokeInput.value);
+  pokeList.style.display = "block";
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".poke-picker") && !e.target.closest("#btnClearSearch")) {
+    pokeList.style.display = "none";
+    const cur = ALL_POKEMON.find(p => p.id === selectedPokeId);
+    if (cur) pokeInput.value = cur.name;
+  }
+});
+
+function renderDropdown(query) {
+  const q = toKatakana(query.trim());
+  const matches = ALL_POKEMON.filter(p => !q || toKatakana(p.name).includes(q)).slice(0, 80);
+  pokeList.innerHTML = "";
+  matches.forEach(p => {
+    const div = document.createElement("div");
+    div.className = "poke-item" + (p.id === selectedPokeId ? " selected" : "");
+    div.textContent = p.name;
+    div.onclick = () => {
+      selectedPokeId = p.id;
+      pokeInput.value = p.name;
+      pokeList.style.display = "none";
+      addHistory(p.id);
+      calculate();
+    };
+    pokeList.appendChild(div);
+  });
+}
+
+// 図鑑データ読み込み
+async function loadPokemonData() {
+  const saved = localStorage.getItem("pogo_min_v4");
+  if (saved) {
+    try {
+      ALL_POKEMON = JSON.parse(saved);
+      selectDefault();
+      return;
+    } catch (e) {}
+  }
+  ALL_POKEMON = FALLBACK_DATA;
+  selectDefault();
+
+  try {
+    const res = await fetch("https://pokemon-go-api.github.io/pokemon-go-api/api/pokedex.json");
+    const raw = await res.json();
+    const parent = {}, childrenMap = {};
+    const find = x => (!parent[x] ? (parent[x] = x) : parent[x] === x ? x : (parent[x] = find(parent[x])));
+    const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+
+    raw.forEach(p => {
+      if (!p.id) return;
+      find(p.id);
+      if (p.evolutions) p.evolutions.forEach(ev => {
+        if (ev.id) {
+          union(p.id, ev.id);
+          (childrenMap[p.id] = childrenMap[p.id] || []).push(ev.id);
+        }
+      });
+      if (p.regionForms) Object.values(p.regionForms).forEach(rf => {
+        if (!rf.id) return; find(rf.id);
+        if (rf.evolutions) rf.evolutions.forEach(ev => {
+          if (ev.id) {
+            union(rf.id, ev.id);
+            (childrenMap[rf.id] = childrenMap[rf.id] || []).push(ev.id);
+          }
+        });
+      });
+    });
+
+    const stageMap = {};
+    const hasParent = {};
+    Object.values(childrenMap).forEach(arr => arr.forEach(c => hasParent[c] = true));
+    const setStage = (id, st) => {
+      if ((stageMap[id] || 0) <= st) stageMap[id] = st;
+      (childrenMap[id] || []).forEach(cid => setStage(cid, st + 1));
+    };
+    Object.keys(parent).forEach(id => { if (!hasParent[id]) setStage(id, 0); });
+
+    const list = [];
+    raw.forEach(p => {
+      if (!p.stats || !p.names || !p.names.Japanese) return;
+      const chain = find(p.id);
+      const st = stageMap[p.id] || 0;
+      list.push({ id: p.id, dex: p.dexNr || 9999, name: p.names.Japanese, atk: p.stats.attack, def: p.stats.defense, sta: p.stats.stamina, chain, stage: st });
+
+      if (p.regionForms) Object.values(p.regionForms).forEach(rf => {
+        if (rf.stats && rf.names && rf.names.Japanese) {
+          const rfSt = stageMap[rf.id] !== undefined ? stageMap[rf.id] : st;
+          list.push({ id: rf.id, dex: p.dexNr || 9999, name: rf.names.Japanese, atk: rf.stats.attack, def: rf.stats.defense, sta: rf.stats.stamina, chain: find(rf.id) || chain, stage: rfSt });
+        }
+      });
+      if (p.megaEvolutions) {
+        const megas = Object.values(p.megaEvolutions);
+        megas.forEach((mg, idx) => {
+          if (mg.stats && mg.names && mg.names.Japanese) {
+            list.push({ id: mg.id, dex: p.dexNr || 9999, name: mg.names.Japanese, atk: mg.stats.attack, def: mg.stats.defense, sta: mg.stats.stamina, chain, stage: 3 + idx * 0.1 });
+          }
+        });
+      }
+    });
+
+    FALLBACK_DATA.filter(x => x.chain === "C679").forEach(ex => {
+      if (!list.some(p => p.name === ex.name)) list.push(ex);
+    });
+
+    ALL_POKEMON = list;
+    localStorage.setItem("pogo_min_v4", JSON.stringify(ALL_POKEMON));
+    selectDefault();
+  } catch (e) {}
+}
+
+function selectDefault() {
+  const cur = ALL_POKEMON.find(p => p.id === selectedPokeId) || ALL_POKEMON.find(p => p.name === "ヒトカゲ") || ALL_POKEMON[0];
+  if (cur) {
+    selectedPokeId = cur.id;
+    pokeInput.value = cur.name;
+    if (historyIds.length === 0) addHistory(cur.id);
+    else renderHistory();
+    calculate();
+  }
+}
+
+function calcCpAtIdx(bA, bD, bS, iA, iD, iS, idx) {
+  const m = CPM[idx];
+  const atk = (bA + iA) * m;
+  const def = (bD + iD) * m;
+  const rawSta = (bS + iS) * m;
+  return Math.max(10, Math.floor((atk * Math.sqrt(def) * Math.sqrt(rawSta)) / 10));
+}
+
+function getBestForCap(bA, bD, bS, iA, iD, iS, cap, maxIdx) {
+  let best = null;
+  for (let i = 0; i <= maxIdx; i++) {
+    const m = CPM[i];
+    const atk = (bA + iA) * m;
+    const def = (bD + iD) * m;
+    const rawSta = (bS + iS) * m;
+    const sta = Math.max(10, Math.floor(rawSta));
+    const cp = Math.max(10, Math.floor((atk * Math.sqrt(def) * Math.sqrt(rawSta)) / 10));
+    if (cp <= cap) {
+      best = { cp, pl: 1 + i * 0.5, idx: i, atk, def, sta, scp: Math.pow(atk * def * sta, 2 / 3) / 10 };
+    } else break;
+  }
+  return best;
+}
+
+function getAllEntriesSorted(bA, bD, bS, cap, maxIdx, minIv) {
+  const key = `${bA}_${bD}_${bS}_${cap}_${maxIdx}_${minIv}`;
+  if (rankCache[key]) return rankCache[key];
+  const arr = [];
+  for (let a = minIv; a <= 15; a++)
+    for (let d = minIv; d <= 15; d++)
+      for (let s = minIv; s <= 15; s++) {
+        const c = getBestForCap(bA, bD, bS, a, d, s, cap, maxIdx);
+        if (c) arr.push({ a, d, s, ...c });
+      }
+  arr.sort((x, y) => (y.scp - x.scp) || (y.cp - x.cp));
+  return (rankCache[key] = arr);
+}
+
+function getRank(poke, target, cap, maxIdx) {
+  const sorted = getAllEntriesSorted(poke.atk, poke.def, poke.sta, cap, maxIdx, minIvFloor);
+  let higher = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    if (sorted[i].scp > target.scp + 1e-9) higher++; else break;
+  }
+  return higher + 1;
+}
+
+// 1〜100位ランキングポップアップ表示
+function openRankModal(pokeId, leagueName, cap, maxIdx) {
+  const poke = ALL_POKEMON.find(p => p.id === pokeId);
+  if (!poke) return;
+
+  const sorted = getAllEntriesSorted(poke.atk, poke.def, poke.sta, cap, maxIdx, minIvFloor);
+  const plLabel = maxIdx === 100 ? "最大PL51" : "最大PL50";
+  const floorLabel = minIvFloor > 0 ? ` / 最低IV${minIvFloor}` : "";
+  document.getElementById("modalTitle").textContent = `${poke.name} (${leagueName}・${plLabel}${floorLabel})`;
+
+  const tbody = document.getElementById("modalBody");
+  let rowsHtml = "";
+  let currentRank = 1;
+
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i].scp < sorted[i - 1].scp - 1e-9) {
+      currentRank = i + 1;
+    }
+    if (currentRank > 100) break;
+
+    const item = sorted[i];
+    const isCur = (item.a === ivs.atk && item.d === ivs.def && item.s === ivs.sta);
+    rowsHtml += `
+      <tr class="${isCur ? 'current-iv' : ''}" onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
+        <td>${currentRank}</td>
+        <td>${item.a}/${item.d}/${item.s} <small>(${item.pl})</small></td>
+        <td><b>${Math.floor(item.scp)}</b></td>
+        <td>${item.cp}</td>
+        <td>${item.atk.toFixed(1)}</td>
+        <td>${item.def.toFixed(1)}</td>
+        <td>${item.sta}</td>
+      </tr>
+    `;
+  }
+
+  tbody.innerHTML = rowsHtml;
+  document.getElementById("rankModal").style.display = "flex";
+}
+
+function applyModalIv(a, d, s) {
+  ivs.atk = a;
+  ivs.def = d;
+  ivs.sta = s;
+  updateIvBarsUI();
+  closeModal();
+  calculate();
+}
+
+function closeModal() {
+  document.getElementById("rankModal").style.display = "none";
+}
+
+function formatEntry(poke, selectedPoke, target, rank, showPreCp, leagueLabel, cap, maxIdx) {
+  let rankCls = "rank-txt";
+  if (rank <= 9) rankCls += " rank-red";
+  else if (rank <= 100) rankCls += " rank-orange";
+  const rankLabel = rank === 1 ? `👑1位` : `${rank}位`;
+  const rankHtml = `<div class="${rankCls}" onclick="openRankModal('${poke.id}', '${leagueLabel}', ${cap}, ${maxIdx})">${rankLabel}</div>`;
+
+  let preCpHtml = "";
+  if (showPreCp && selectedPoke && poke.stage > selectedPoke.stage && target.pl < 50) {
+    const preCp = calcCpAtIdx(selectedPoke.atk, selectedPoke.def, selectedPoke.sta, ivs.atk, ivs.def, ivs.sta, target.idx);
+    preCpHtml = `<div class="sub-info">前CP${preCp}</div>`;
+  }
+  return `
+    ${rankHtml}
+    <div class="sub-info">CP${target.cp}(Lv${target.pl})</div>
+    <div class="sub-info">SCP${Math.floor(target.scp)}</div>
+    <div class="atk-info">実数値${target.atk.toFixed(1)}</div>
+    ${preCpHtml}
+  `;
+}
+
+function calculate() {
+  const sel = ALL_POKEMON.find(p => p.id === selectedPokeId);
+  if (!sel) return;
+
+  const family = ALL_POKEMON
+    .filter(p => p.chain === sel.chain)
+    .sort((a, b) => (b.stage - a.stage) || (b.dex - a.dex));
+
+  const leagues = [
+    { key: "500", label: "CP500", cap: 500, cls: "c-500" },
+    { key: "SL",  label: "SL",    cap: 1500, cls: "c-sl" },
+    { key: "HL",  label: "HL",    cap: 2500, cls: "c-hl" },
+    { key: "ML",  label: "ML",    cap: 99999, cls: "c-ml" }
+  ];
+
+  const container = document.getElementById("resultsContainer");
+  let html = "";
+
+  family.forEach(poke => {
+    let cellsHtml = "";
+    leagues.forEach(lg => {
+      const t50 = getBestForCap(poke.atk, poke.def, poke.sta, ivs.atk, ivs.def, ivs.sta, lg.cap, 98);
+      const t51 = getBestForCap(poke.atk, poke.def, poke.sta, ivs.atk, ivs.def, ivs.sta, lg.cap, 100);
+
+      if (!t50) {
+        cellsHtml += `<div class="league-cell ${lg.cls}"><div class="sub-info">上限超過</div></div>`;
+        return;
+      }
+
+      const r50 = getRank(poke, t50, lg.cap, 98);
+      let cellInner = formatEntry(poke, sel, t50, r50, lg.cap < 99999, lg.label, lg.cap, 98);
+
+      if (t51 && t51.pl > t50.pl) {
+        const r51 = getRank(poke, t51, lg.cap, 100);
+        cellInner += `<div class="lv51-box">${formatEntry(poke, sel, t51, r51, false, lg.label, lg.cap, 100)}</div>`;
+      }
+
+      cellsHtml += `<div class="league-cell ${lg.cls}">${cellInner}</div>`;
+    });
+
+    html += `
+      <div class="poke-block">
+        <div class="poke-name-bar ${poke.id === sel.id ? 'is-selected' : ''}">${poke.name}</div>
+        <div class="league-grid">${cellsHtml}</div>
+      </div>
+    `;
+  });
+
+  container.innerHTML = html;
+}
+
+initIvBars();
+loadPokemonData();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
