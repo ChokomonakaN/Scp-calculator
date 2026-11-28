@@ -70,10 +70,14 @@
   /* ランキングポップアップ */
   .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; padding: 12px; }
   .modal-box { background: #fff; width: 100%; max-width: 440px; max-height: 85vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
-  .modal-head { background: #546e7a; color: #fff; padding: 10px 12px; font-weight: bold; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .modal-head-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .modal-jump { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.45); color: #fff; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; cursor: pointer; }
-  .modal-close { background: rgba(255,255,255,0.25); border: none; color: #fff; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; font-weight: bold; cursor: pointer; }
+  .modal-head { background: #546e7a; color: #fff; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .modal-title { min-width: 0; line-height: 1.25; }
+  .modal-title-name { font-weight: bold; font-size: 13px; word-break: break-word; }
+  .modal-title-sub { font-size: 11px; opacity: 0.9; margin-top: 1px; }
+  .modal-head-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .modal-jump { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.45); color: #fff; padding: 4px 7px; border-radius: 12px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .modal-jump:active { background: rgba(255,255,255,0.38); }
+  .modal-close { background: rgba(255,255,255,0.25); border: none; color: #fff; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
   .modal-sub { background: #f5f5f5; padding: 6px 10px; font-size: 11px; color: #555; text-align: center; border-bottom: 1px solid #ddd; }
   .modal-scroll { overflow-y: auto; flex: 1; }
   .rank-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
@@ -127,8 +131,12 @@
 <div id="rankModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <div class="modal-head">
-      <span id="modalTitle">ランキング</span>
+      <div class="modal-title">
+        <div id="modalTitleName" class="modal-title-name">ランキング</div>
+        <div id="modalTitleSub" class="modal-title-sub"></div>
+      </div>
       <div class="modal-head-btns">
+        <button type="button" class="modal-jump" onclick="jumpToTop()">1位へ</button>
         <button type="button" id="modalJumpBtn" class="modal-jump" onclick="jumpToCurrentIv()">自分へ</button>
         <button type="button" class="modal-close" onclick="closeModal()">×</button>
       </div>
@@ -210,6 +218,7 @@ let ivs = { atk: 15, def: 15, sta: 15 };
 let minIvFloor = 0;
 let rankCache = {};
 let historyIds = [];
+let modalState = null;
 
 try {
   historyIds = JSON.parse(localStorage.getItem("pogo_hist_v1") || "[]");
@@ -849,11 +858,14 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
   const poke = ALL_POKEMON.find(p => p.id === pokeId);
   if (!poke) return;
 
+  modalState = { pokeId, leagueName, cap, maxIdx, showAll };
+
   const sorted = getAllEntriesSorted(poke.atk, poke.def, poke.sta, cap, maxIdx, minIvFloor);
-  const plLabel = maxIdx === 100 ? "最大PL51" : "最大PL50";
-  const floorLabel = minIvFloor > 0 ? ` / 最低IV${minIvFloor}` : "";
+  const plLabel = maxIdx === 100 ? "PL51" : "PL50";
+  const floorLabel = minIvFloor > 0 ? `・IV${minIvFloor}+` : "";
   const rangeLabel = showAll ? "全順位" : "100位";
-  document.getElementById("modalTitle").textContent = `${poke.name} (${leagueName}・${plLabel}${floorLabel}・${rangeLabel})`;
+  document.getElementById("modalTitleName").textContent = poke.name;
+  document.getElementById("modalTitleSub").textContent = `(${leagueName}・${plLabel}${floorLabel}・${rangeLabel})`;
 
   const tbody = document.getElementById("modalBody");
   let rowsHtml = "";
@@ -883,7 +895,6 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
   }
 
   tbody.innerHTML = rowsHtml;
-  document.getElementById("modalJumpBtn").style.display = hasCurrent ? "inline-block" : "none";
   document.getElementById("rankModal").style.display = "flex";
 
   const scrollBox = document.getElementById("modalScroll");
@@ -894,11 +905,19 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
   }
 }
 
+function jumpToTop() {
+  const scrollBox = document.getElementById("modalScroll");
+  if (scrollBox) scrollBox.scrollTop = 0;
+}
+
 function jumpToCurrentIv() {
   const scrollBox = document.getElementById("modalScroll");
   const curRow = document.querySelector("#modalBody tr.current-iv");
   if (scrollBox && curRow) {
     scrollBox.scrollTop = Math.max(0, curRow.offsetTop - scrollBox.clientHeight / 2);
+  } else if (modalState && !modalState.showAll) {
+    // 100位表で101位以下の個体を「自分へ」で押した場合は全順位へ自動切替してジャンプ
+    openRankModal(modalState.pokeId, modalState.leagueName, modalState.cap, modalState.maxIdx, true);
   }
 }
 
