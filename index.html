@@ -68,8 +68,8 @@
   .lv51-box { margin-top: 6px; padding-top: 5px; border-top: 1px dashed #ddd; }
 
   /* ランキングポップアップ */
-  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; padding: 10px; }
-  .modal-box { background: #fff; width: 100%; max-width: 440px; max-height: 88vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; padding: 8px; }
+  .modal-box { background: #fff; width: 100%; max-width: 440px; max-height: 92vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
   .modal-head { background: #546e7a; color: #fff; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .modal-title { min-width: 0; line-height: 1.25; }
   .modal-title-name { font-weight: bold; font-size: 13px; word-break: break-word; }
@@ -86,25 +86,27 @@
   .rank-table tr:active, .rank-table tr.current-iv, .rank-table tr.top1-focus { background: #fdecea; font-weight: bold; }
   .rank-table tr.top1-focus td:first-child { color: #ff2d55; }
 
-  /* 攻・防・HP最大＆差分比較テーブル */
-  .modal-max-box { background: #f8fafc; border-top: 2px solid #cfd8dc; padding: 4px 6px 6px 6px; flex-shrink: 0; }
-  .max-box-head { font-weight: bold; color: #455a64; margin-bottom: 3px; display: flex; justify-content: space-between; font-size: 10.5px; padding: 0 2px; }
-  .max-table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden; }
-  .max-table th { background: #eef2f6; color: #455a64; padding: 3px 1px; font-size: 10px; border-bottom: 1px solid #dbe2ea; }
-  .max-table td { padding: 4px 1px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; line-height: 1.2; }
+  /* 攻・防・HP最大＆自分比較テーブル */
+  .modal-max-box { background: #f8fafc; border-top: 2px solid #cfd8dc; padding: 5px 6px 6px 6px; flex-shrink: 0; }
+  .max-box-head { font-weight: bold; color: #455a64; margin-bottom: 4px; display: flex; justify-content: space-between; font-size: 11px; padding: 0 2px; }
+  .max-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; background: #fff; border: 1px solid #d5dde5; border-radius: 4px; overflow: hidden; }
+  .max-table th { background: #eef2f6; color: #37474f; padding: 4px 1px; font-size: 11px; border-bottom: 1px solid #cfd8dc; }
+  .max-table td { padding: 5px 1px; border-bottom: 1px solid #edf2f7; vertical-align: middle; line-height: 1.25; }
   .max-table tr:last-child td { border-bottom: none; }
   .max-table tbody tr { cursor: pointer; }
   .max-table tbody tr:active { background: #fdecea; }
-  .max-badge { display: inline-block; width: 22px; font-weight: bold; text-align: center; padding: 2px 0; border-radius: 3px; font-size: 10px; }
+  .max-table tr.max-self-row { background: #fdecea; font-weight: bold; border-top: 1.5px solid #e07a72; }
+  .max-badge { display: inline-block; min-width: 26px; font-weight: bold; text-align: center; padding: 2px 3px; border-radius: 3px; font-size: 10.5px; }
   .mb-atk { background: #ffebee; color: #c62828; }
   .mb-def { background: #e3f2fd; color: #1565c0; }
   .mb-sta { background: #e8f5e9; color: #2e7d32; }
+  .mb-self { background: #e07a72; color: #fff; }
   .ms-atk { color: #c62828; font-weight: bold; }
   .ms-def { color: #1565c0; font-weight: bold; }
   .ms-sta { color: #2e7d32; font-weight: bold; }
-  .max-diff-sub { display: block; font-size: 9.5px; font-weight: bold; margin-top: 1px; }
+  .max-diff-sub { display: block; font-size: 10.5px; font-weight: bold; margin-top: 1px; }
   .diff-zero { color: #ff2d55; }
-  .diff-neg { color: #607d8b; }
+  .diff-neg { color: #546e7a; }
 </style>
 </head>
 <body>
@@ -875,12 +877,92 @@ function getRank(poke, target, cap, maxIdx) {
   return higher + 1;
 }
 
+// 攻最大・防最大・HP最大＋自分行テーブルを描画
+function renderModalMaxBox() {
+  const maxBox = document.getElementById("modalMaxBox");
+  if (!modalState || !modalState.maxAtkItem) {
+    maxBox.style.display = "none";
+    return;
+  }
+
+  const { sorted, maxAtkItem, maxDefItem, maxStaItem } = modalState;
+  let curItem = null;
+  let currentRank = 1;
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i].scp < sorted[i - 1].scp - 1e-9) currentRank = i + 1;
+    const item = sorted[i];
+    if (item.a === ivs.atk && item.d === ivs.def && item.s === ivs.sta) {
+      curItem = { ...item, rank: currentRank };
+      break;
+    }
+  }
+
+  const fmtDiffSub = (val, curVal, isInt) => {
+    if (!curItem) return "";
+    const diff = val - curVal;
+    if (Math.abs(diff) < (isInt ? 0.5 : 0.05)) return `<span class="max-diff-sub diff-zero">±0</span>`;
+    const s = isInt ? Math.round(diff) : diff.toFixed(1);
+    return `<span class="max-diff-sub diff-neg">${diff > 0 ? "+" + s : s}</span>`;
+  };
+
+  const buildMaxTr = (badgeCls, badgeTxt, item, focusKey) => `
+    <tr onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
+      <td><span class="max-badge ${badgeCls}">${badgeTxt}</span></td>
+      <td>${item.rank}</td>
+      <td><b>${item.a}/${item.d}/${item.s}</b><small>(${item.pl})</small></td>
+      <td><b>${Math.floor(item.scp)}</b></td>
+      <td class="${focusKey === 'atk' ? 'ms-atk' : ''}">${item.atk.toFixed(1)}${focusKey === 'atk' ? fmtDiffSub(item.atk, curItem ? curItem.atk : 0, false) : ''}</td>
+      <td class="${focusKey === 'def' ? 'ms-def' : ''}">${item.def.toFixed(1)}${focusKey === 'def' ? fmtDiffSub(item.def, curItem ? curItem.def : 0, false) : ''}</td>
+      <td class="${focusKey === 'sta' ? 'ms-sta' : ''}">${item.sta}${focusKey === 'sta' ? fmtDiffSub(item.sta, curItem ? curItem.sta : 0, true) : ''}</td>
+    </tr>
+  `;
+
+  const selfTr = curItem ? `
+    <tr class="max-self-row" onclick="jumpToCurrentIv()">
+      <td><span class="max-badge mb-self">自分</span></td>
+      <td>${curItem.rank}</td>
+      <td>${curItem.a}/${curItem.d}/${curItem.s}<small>(${curItem.pl})</small></td>
+      <td>${Math.floor(curItem.scp)}</td>
+      <td>${curItem.atk.toFixed(1)}</td>
+      <td>${curItem.def.toFixed(1)}</td>
+      <td>${curItem.sta}</td>
+    </tr>
+  ` : "";
+
+  maxBox.style.display = "block";
+  maxBox.innerHTML = `
+    <div class="max-box-head">
+      <span>各ステータス最大個体（タップでセット）</span>
+      <span>自分行タップで移動</span>
+    </div>
+    <table class="max-table">
+      <thead>
+        <tr>
+          <th>項目</th>
+          <th>順位</th>
+          <th>個体値/PL</th>
+          <th>SCP</th>
+          <th>攻</th>
+          <th>防</th>
+          <th>HP</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${buildMaxTr("mb-atk", "攻", maxAtkItem, "atk")}
+        ${buildMaxTr("mb-def", "防", maxDefItem, "def")}
+        ${buildMaxTr("mb-sta", "HP", maxStaItem, "sta")}
+        ${selfTr}
+      </tbody>
+    </table>
+  `;
+
+  document.getElementById("modalJumpBtn").style.display = curItem ? "inline-block" : "none";
+}
+
 // ランキングポップアップ表示（showAll=false: 1〜100位、showAll=true: 全4096位＋自分の順位へジャンプ）
 function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
   const poke = ALL_POKEMON.find(p => p.id === pokeId);
   if (!poke) return;
-
-  modalState = { pokeId, leagueName, cap, maxIdx, showAll };
 
   const sorted = getAllEntriesSorted(poke.atk, poke.def, poke.sta, cap, maxIdx, minIvFloor);
   const plLabel = maxIdx === 100 ? "PL51" : "PL50";
@@ -893,7 +975,6 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
   let rowsHtml = "";
   let currentRank = 1;
   let hasCurrent = false;
-  let curItem = null;
   let maxAtkItem = null;
   let maxDefItem = null;
   let maxStaItem = null;
@@ -915,12 +996,11 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
     }
 
     const isCur = (item.a === ivs.atk && item.d === ivs.def && item.s === ivs.sta);
-    if (isCur) curItem = item;
 
     if (showAll || currentRank <= 100) {
       if (isCur) hasCurrent = true;
       rowsHtml += `
-        <tr class="${isCur ? 'current-iv' : ''}" onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
+        <tr data-iv="${item.a}_${item.d}_${item.s}" class="${isCur ? 'current-iv' : ''}" onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
           <td>${currentRank}</td>
           <td>${item.a}/${item.d}/${item.s} <small>(${item.pl})</small></td>
           <td><b>${Math.floor(item.scp)}</b></td>
@@ -934,58 +1014,9 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
   }
 
   tbody.innerHTML = rowsHtml;
+  modalState = { pokeId, leagueName, cap, maxIdx, showAll, sorted, maxAtkItem, maxDefItem, maxStaItem };
+  renderModalMaxBox();
 
-  // 攻最大・防最大・HP最大＆自分との差分テーブル描画
-  const maxBox = document.getElementById("modalMaxBox");
-  if (maxAtkItem && maxDefItem && maxStaItem) {
-    const fmtDiffSub = (val, curVal, isInt) => {
-      if (!curItem) return "";
-      const diff = val - curVal;
-      if (Math.abs(diff) < (isInt ? 0.5 : 0.05)) return `<span class="max-diff-sub diff-zero">±0</span>`;
-      const s = isInt ? Math.round(diff) : diff.toFixed(1);
-      return `<span class="max-diff-sub diff-neg">${diff > 0 ? "+" + s : s}</span>`;
-    };
-    const buildMaxTr = (badgeCls, badgeTxt, item, focusKey) => `
-      <tr onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
-        <td><span class="max-badge ${badgeCls}">${badgeTxt}</span></td>
-        <td>${item.rank}</td>
-        <td><b>${item.a}/${item.d}/${item.s}</b><small>(${item.pl})</small></td>
-        <td><b>${Math.floor(item.scp)}</b></td>
-        <td class="${focusKey === 'atk' ? 'ms-atk' : ''}">${item.atk.toFixed(1)}${focusKey === 'atk' ? fmtDiffSub(item.atk, curItem ? curItem.atk : 0, false) : ''}</td>
-        <td class="${focusKey === 'def' ? 'ms-def' : ''}">${item.def.toFixed(1)}${focusKey === 'def' ? fmtDiffSub(item.def, curItem ? curItem.def : 0, false) : ''}</td>
-        <td class="${focusKey === 'sta' ? 'ms-sta' : ''}">${item.sta}${focusKey === 'sta' ? fmtDiffSub(item.sta, curItem ? curItem.sta : 0, true) : ''}</td>
-      </tr>
-    `;
-    maxBox.style.display = "block";
-    maxBox.innerHTML = `
-      <div class="max-box-head">
-        <span>各ステータス最大個体（タップでセット）</span>
-        <span>${curItem ? `自分: ${curItem.a}/${curItem.d}/${curItem.s}` : ""}</span>
-      </div>
-      <table class="max-table">
-        <thead>
-          <tr>
-            <th>最大</th>
-            <th>順位</th>
-            <th>個体値/PL</th>
-            <th>SCP</th>
-            <th>攻</th>
-            <th>防</th>
-            <th>HP</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${buildMaxTr("mb-atk", "攻", maxAtkItem, "atk")}
-          ${buildMaxTr("mb-def", "防", maxDefItem, "def")}
-          ${buildMaxTr("mb-sta", "HP", maxStaItem, "sta")}
-        </tbody>
-      </table>
-    `;
-  } else {
-    maxBox.style.display = "none";
-  }
-
-  document.getElementById("modalJumpBtn").style.display = curItem ? "inline-block" : "none";
   document.getElementById("rankModal").style.display = "flex";
 
   const scrollBox = document.getElementById("modalScroll");
@@ -1016,13 +1047,20 @@ function jumpToCurrentIv() {
   }
 }
 
+// ポップアップを閉じずに個体値・裏画面・ハイライト・差分を即更新
 function applyModalIv(a, d, s) {
   ivs.atk = a;
   ivs.def = d;
   ivs.sta = s;
   updateIvBarsUI();
-  closeModal();
   calculate();
+
+  document.querySelectorAll("#modalBody tr.current-iv, #modalBody tr.top1-focus").forEach(r => {
+    r.classList.remove("current-iv", "top1-focus");
+  });
+  const targetRow = document.querySelector(`#modalBody tr[data-iv="${a}_${d}_${s}"]`);
+  if (targetRow) targetRow.classList.add("current-iv");
+  renderModalMaxBox();
 }
 
 function closeModal() {
