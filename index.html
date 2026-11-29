@@ -68,8 +68,8 @@
   .lv51-box { margin-top: 6px; padding-top: 5px; border-top: 1px dashed #ddd; }
 
   /* ランキングポップアップ */
-  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; padding: 8px; }
-  .modal-box { background: #fff; width: 100%; max-width: 440px; max-height: 92vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; align-items: center; justify-content: center; padding: 6px; }
+  .modal-box { background: #fff; width: 100%; max-width: 440px; max-height: 94vh; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
   .modal-head { background: #546e7a; color: #fff; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .modal-title { min-width: 0; line-height: 1.25; }
   .modal-title-name { font-weight: bold; font-size: 13px; word-break: break-word; }
@@ -78,24 +78,40 @@
   .modal-jump { background: rgba(255,255,255,0.22); border: 1px solid rgba(255,255,255,0.45); color: #fff; padding: 4px 7px; border-radius: 12px; font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; }
   .modal-jump:active { background: rgba(255,255,255,0.38); }
   .modal-close { background: rgba(255,255,255,0.25); border: none; color: #fff; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
-  .modal-sub { background: #f5f5f5; padding: 5px 10px; font-size: 11px; color: #555; text-align: center; border-bottom: 1px solid #ddd; }
+  .modal-sub { background: #f5f5f5; padding: 4px 10px; font-size: 11px; color: #555; text-align: center; border-bottom: 1px solid #ddd; }
   .modal-scroll { overflow-y: auto; flex: 1; }
-  .rank-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; }
-  .rank-table th { position: sticky; top: 0; background: #eee; color: #333; padding: 6px 2px; border-bottom: 1px solid #ccc; font-size: 11px; z-index: 2; }
-  .rank-table td { padding: 7px 2px; border-bottom: 1px solid #eee; }
+  .rank-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+  .rank-table th { position: sticky; top: 0; background: #eee; color: #333; padding: 6px 1px; border-bottom: 1px solid #ccc; font-size: 11px; z-index: 2; }
+  .rank-table td { padding: 7px 1px; border-bottom: 1px solid #eee; white-space: nowrap; }
+  .rank-table td:nth-child(1) { font-size: 14px; font-weight: bold; }
+  .rank-table th:nth-child(1) { width: 13%; }
+  .rank-table th:nth-child(2) { width: 27%; }
+  .rank-table th:nth-child(3) { width: 13%; }
+  .rank-table th:nth-child(4) { width: 11%; }
+  .rank-table th:nth-child(5) { width: 12.5%; }
+  .rank-table th:nth-child(6) { width: 12.5%; }
+  .rank-table th:nth-child(7) { width: 11%; }
   .rank-table tr:active, .rank-table tr.current-iv, .rank-table tr.top1-focus { background: #fdecea; font-weight: bold; }
   .rank-table tr.top1-focus td:first-child { color: #ff2d55; }
 
-  /* 攻・防・HP最大＆自分比較テーブル */
+  /* 攻・防・HP最大＆自分比較テーブル（列幅完全固定） */
   .modal-max-box { background: #f8fafc; border-top: 2px solid #cfd8dc; padding: 5px 6px 6px 6px; flex-shrink: 0; }
   .max-box-head { font-weight: bold; color: #455a64; margin-bottom: 4px; display: flex; justify-content: space-between; font-size: 11px; padding: 0 2px; }
-  .max-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: center; background: #fff; border: 1px solid #d5dde5; border-radius: 4px; overflow: hidden; }
+  .max-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; text-align: center; background: #fff; border: 1px solid #d5dde5; border-radius: 4px; overflow: hidden; font-variant-numeric: tabular-nums; }
   .max-table th { background: #eef2f6; color: #37474f; padding: 4px 1px; font-size: 11px; border-bottom: 1px solid #cfd8dc; }
-  .max-table td { padding: 5px 1px; border-bottom: 1px solid #edf2f7; vertical-align: middle; line-height: 1.25; }
+  .max-table td { padding: 5px 1px; border-bottom: 1px solid #edf2f7; vertical-align: middle; line-height: 1.25; white-space: nowrap; }
+  .max-table td:nth-child(2) { font-size: 14px; font-weight: bold; }
+  .max-table th:nth-child(1) { width: 10%; }
+  .max-table th:nth-child(2) { width: 13%; }
+  .max-table th:nth-child(3) { width: 28%; }
+  .max-table th:nth-child(4) { width: 13%; }
+  .max-table th:nth-child(5) { width: 12.5%; }
+  .max-table th:nth-child(6) { width: 12.5%; }
+  .max-table th:nth-child(7) { width: 11%; }
   .max-table tr:last-child td { border-bottom: none; }
   .max-table tbody tr { cursor: pointer; }
   .max-table tbody tr:active { background: #fdecea; }
-  .max-table tr.max-self-row { background: #fdecea; font-weight: bold; border-top: 1.5px solid #e07a72; }
+  .max-table tr.max-self-row { background: #fdecea; font-weight: bold; }
   .max-badge { display: inline-block; min-width: 26px; font-weight: bold; text-align: center; padding: 2px 3px; border-radius: 3px; font-size: 10.5px; }
   .mb-atk { background: #ffebee; color: #c62828; }
   .mb-def { background: #e3f2fd; color: #1565c0; }
