@@ -89,18 +89,23 @@
   /* 攻・防・HP最大＆差分比較フッター */
   .modal-max-box { background: #f8fafc; border-top: 2px solid #cfd8dc; padding: 6px 8px; font-size: 11px; flex-shrink: 0; }
   .max-box-head { font-weight: bold; color: #455a64; margin-bottom: 4px; display: flex; justify-content: space-between; font-size: 10.5px; }
-  .max-row { display: grid; grid-template-columns: 44px 1fr auto auto; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 4px; background: #fff; border: 1px solid #e2e8f0; margin-bottom: 3px; cursor: pointer; }
+  .max-row { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border-radius: 4px; background: #fff; border: 1px solid #e2e8f0; margin-bottom: 3px; cursor: pointer; }
   .max-row:last-child { margin-bottom: 0; }
   .max-row:active { background: #fdecea; }
-  .max-badge { font-weight: bold; text-align: center; padding: 1px 0; border-radius: 3px; font-size: 10px; }
+  .max-top { display: flex; align-items: center; gap: 5px; }
+  .max-badge { width: 42px; flex-shrink: 0; font-weight: bold; text-align: center; padding: 1px 0; border-radius: 3px; font-size: 10px; }
   .mb-atk { background: #ffebee; color: #c62828; }
   .mb-def { background: #e3f2fd; color: #1565c0; }
   .mb-sta { background: #e8f5e9; color: #2e7d32; }
-  .max-iv { color: #333; font-weight: bold; }
-  .max-val { color: #111; font-weight: bold; }
-  .max-diff { font-weight: bold; font-size: 10.5px; min-width: 52px; text-align: right; }
+  .max-iv { color: #222; font-weight: bold; white-space: nowrap; }
+  .max-meta { color: #546e7a; font-size: 10.5px; white-space: nowrap; }
+  .max-diff { margin-left: auto; font-weight: bold; font-size: 10.5px; white-space: nowrap; }
   .diff-zero { color: #ff2d55; }
   .diff-neg { color: #607d8b; }
+  .max-stats { display: flex; gap: 10px; padding-left: 47px; font-size: 10.5px; color: #666; }
+  .ms-atk { color: #c62828; font-weight: bold; }
+  .ms-def { color: #1565c0; font-weight: bold; }
+  .ms-sta { color: #2e7d32; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -901,13 +906,13 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
 
     const item = sorted[i];
     if (!maxAtkItem || item.atk > maxAtkItem.atk + 1e-9 || (Math.abs(item.atk - maxAtkItem.atk) <= 1e-9 && item.scp > maxAtkItem.scp)) {
-      maxAtkItem = item;
+      maxAtkItem = { ...item, rank: currentRank };
     }
     if (!maxDefItem || item.def > maxDefItem.def + 1e-9 || (Math.abs(item.def - maxDefItem.def) <= 1e-9 && item.scp > maxDefItem.scp)) {
-      maxDefItem = item;
+      maxDefItem = { ...item, rank: currentRank };
     }
     if (!maxStaItem || item.sta > maxStaItem.sta || (item.sta === maxStaItem.sta && item.scp > maxStaItem.scp)) {
-      maxStaItem = item;
+      maxStaItem = { ...item, rank: currentRank };
     }
 
     const isCur = (item.a === ivs.atk && item.d === ivs.def && item.s === ivs.sta);
@@ -941,30 +946,30 @@ function openRankModal(pokeId, leagueName, cap, maxIdx, showAll) {
       const s = isInt ? Math.round(diff) : diff.toFixed(1);
       return `<span class="diff-neg">差 ${diff > 0 ? "+" + s : s}</span>`;
     };
+    const buildMaxRow = (badgeCls, badgeTxt, item, focusKey, diffHtml) => `
+      <div class="max-row" onclick="applyModalIv(${item.a}, ${item.d}, ${item.s})">
+        <div class="max-top">
+          <span class="max-badge ${badgeCls}">${badgeTxt}</span>
+          <span class="max-iv">${item.a}/${item.d}/${item.s} <small>(${item.pl})</small></span>
+          <span class="max-meta">${item.rank}位・SCP${Math.floor(item.scp)}</span>
+          <span class="max-diff">${diffHtml}</span>
+        </div>
+        <div class="max-stats">
+          <span class="${focusKey === 'atk' ? 'ms-atk' : ''}">攻 ${item.atk.toFixed(1)}</span>
+          <span class="${focusKey === 'def' ? 'ms-def' : ''}">防 ${item.def.toFixed(1)}</span>
+          <span class="${focusKey === 'sta' ? 'ms-sta' : ''}">HP ${item.sta}</span>
+        </div>
+      </div>
+    `;
     maxBox.style.display = "block";
     maxBox.innerHTML = `
       <div class="max-box-head">
         <span>各ステータス最大個体（タップでセット）</span>
         <span>${curItem ? `自分: ${curItem.a}/${curItem.d}/${curItem.s}` : ""}</span>
       </div>
-      <div class="max-row" onclick="applyModalIv(${maxAtkItem.a}, ${maxAtkItem.d}, ${maxAtkItem.s})">
-        <span class="max-badge mb-atk">攻最大</span>
-        <span class="max-iv">${maxAtkItem.a}/${maxAtkItem.d}/${maxAtkItem.s} <small>(${maxAtkItem.pl})</small></span>
-        <span class="max-val">攻 ${maxAtkItem.atk.toFixed(1)}</span>
-        <span class="max-diff">${fmtDiff(maxAtkItem.atk, curItem ? curItem.atk : 0, false)}</span>
-      </div>
-      <div class="max-row" onclick="applyModalIv(${maxDefItem.a}, ${maxDefItem.d}, ${maxDefItem.s})">
-        <span class="max-badge mb-def">防最大</span>
-        <span class="max-iv">${maxDefItem.a}/${maxDefItem.d}/${maxDefItem.s} <small>(${maxDefItem.pl})</small></span>
-        <span class="max-val">防 ${maxDefItem.def.toFixed(1)}</span>
-        <span class="max-diff">${fmtDiff(maxDefItem.def, curItem ? curItem.def : 0, false)}</span>
-      </div>
-      <div class="max-row" onclick="applyModalIv(${maxStaItem.a}, ${maxStaItem.d}, ${maxStaItem.s})">
-        <span class="max-badge mb-sta">HP最大</span>
-        <span class="max-iv">${maxStaItem.a}/${maxStaItem.d}/${maxStaItem.s} <small>(${maxStaItem.pl})</small></span>
-        <span class="max-val">HP ${maxStaItem.sta}</span>
-        <span class="max-diff">${fmtDiff(maxStaItem.sta, curItem ? curItem.sta : 0, true)}</span>
-      </div>
+      ${buildMaxRow("mb-atk", "攻最大", maxAtkItem, "atk", fmtDiff(maxAtkItem.atk, curItem ? curItem.atk : 0, false))}
+      ${buildMaxRow("mb-def", "防最大", maxDefItem, "def", fmtDiff(maxDefItem.def, curItem ? curItem.def : 0, false))}
+      ${buildMaxRow("mb-sta", "HP最大", maxStaItem, "sta", fmtDiff(maxStaItem.sta, curItem ? curItem.sta : 0, true))}
     `;
   } else {
     maxBox.style.display = "none";
