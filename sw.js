@@ -1,4 +1,5 @@
-const CACHE_NAME = "scp-calc-auto-v2";
+const CACHE_PREFIX = "scp-calc-auto-";
+const CACHE_NAME = "scp-calc-auto-v3";
 const CORE_ASSETS = ["./", "./index.html", "./manifest.json"];
 
 // インストール時に即座に最新版へ切り替え準備
@@ -17,11 +18,13 @@ self.addEventListener("install", (e) => {
   );
 });
 
-// 古いキャッシュを削除して即座に制御を引き継ぐ
+// このアプリの古いキャッシュだけを削除して即座に制御を引き継ぐ
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });
