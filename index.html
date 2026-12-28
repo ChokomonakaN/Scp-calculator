@@ -473,6 +473,8 @@ function addHistory(id) {
   historyIds = [id, ...historyIds.filter(x => x !== id)].slice(0, 20);
   try { localStorage.setItem("pogo_hist_v1", JSON.stringify(historyIds)); } catch (e) {}
   renderHistory();
+  const bar = document.getElementById("historyBar");
+  if (bar) bar.scrollLeft = 0;
 }
 
 function renderHistory() {
@@ -489,7 +491,7 @@ function renderHistory() {
     div.onclick = () => {
       selectedPokeId = p.id;
       pokeInput.value = p.name;
-      renderHistory();
+      addHistory(p.id);
       calculate();
     };
     bar.appendChild(div);
